@@ -80,6 +80,11 @@ day-to-day features you actually reach for — no plugin system, no bloat.
 - **Line operations** — indent/outdent, move line up/down, duplicate line, toggle
   comment, sort a block of lines (either way), remove duplicate lines, and change
   the case of the selection or the caret's line
+- **Any script, input-method text included** — the cell grid counts what a character
+  really covers, so a Chinese, Japanese or Korean character takes two cells and a
+  combining mark none: the caret, the selection, click placement and soft wrapping
+  land on the glyph, not on the rune. Text an input method commits is typed like any
+  other text and undoes as one edit
 - **Trim trailing whitespace on save** (optional, persisted)
 - **Line-ending aware** — CRLF/CR files are normalised for editing and restored
   on save; the convention is shown in the status bar

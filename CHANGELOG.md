@@ -11,6 +11,32 @@ Releases are published on the
 
 Nothing yet.
 
+## [1.12.2] - 2026-11-29
+
+### Fixed
+
+- **CJK and combining text line up with the glyphs.** The editor measures a line in
+  character cells to place the caret, the selection and the points where a long line
+  wraps, and it assumed one cell per character. An input method's Chinese, Japanese
+  or Korean characters are twice as wide as a letter: after one, the caret sat in the
+  middle of the next glyph and a selection covered the wrong half of the line, a click
+  landed on the wrong character, and a wrapped row could run under the scrollbar.
+  A combining mark takes no cell at all, and counting it as one pushed everything
+  after it a cell to the right. Widths now come from Unicode's East Asian width
+  (`golang.org/x/text/width`), so the grid follows what is drawn.
+- **An input method's control codes are not written into the file.** A `NUL` or other
+  control code arriving as typed text is dropped, and a carriage return is recorded as
+  a newline, so a buffer cannot be turned into a file other programs read as binary.
+- **`Ctrl+Left`/`Ctrl+Right` stop at CJK punctuation.** `。`, `、` and the ideographic
+  space separate Japanese words the way a space separates English ones, instead of
+  being swallowed into the word.
+
+### Tests
+
+- `cjk_test.go`: the width table, cell/column round trips over mixed text, caret and
+  selection rectangles after wide characters, wrapping a CJK line, the undo of a
+  multi-rune commit, and word movement over CJK punctuation.
+
 ## [1.12.1] - 2026-11-15
 
 ### Fixed
