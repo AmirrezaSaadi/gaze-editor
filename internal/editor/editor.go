@@ -91,6 +91,14 @@ type Editor struct {
 	dirCache   map[string][]filesEntry
 	mainPane   *fyne.Container
 
+	// quickDialog is the open Quick Open field, if any, with the widgets inside it,
+	// the rows it is showing and the one Enter would take.
+	quickDialog *dialog.CustomDialog
+	quickEntry  *widget.Entry
+	quickList   *widget.List
+	quickShown  []quickItem
+	quickSel    int
+
 	// restoreQueue holds the files of the previous session still to reopen, and
 	// restoreActive which of them was being edited.
 	restoreQueue  []string
@@ -410,6 +418,7 @@ func (e *Editor) buildMenus() {
 		accel("New", fyne.KeyN, fyne.KeyModifierControl, e.NewFile),
 		accel("Open…", fyne.KeyO, fyne.KeyModifierControl, e.OpenFile),
 		&fyne.MenuItem{Label: "Open Recent", ChildMenu: e.recentMenu},
+		accel("Quick Open...", fyne.KeyP, fyne.KeyModifierControl, e.QuickOpen),
 		fyne.NewMenuItemSeparator(),
 		accel("Save", fyne.KeyS, fyne.KeyModifierControl, e.SaveFile),
 		accel("Save As…", fyne.KeyS, fyne.KeyModifierControl|fyne.KeyModifierShift, e.SaveAsFile),
@@ -683,10 +692,14 @@ func (e *Editor) setStatus(s string) {
 	})
 }
 
-// escape closes the find bar when it is open and does nothing otherwise.
-// Forcing focus back to the editor on every Esc would steal the keystroke from
-// dialogs and from the find bar's own fields.
+// escape closes Quick Open or the find bar when one of them is up, and does nothing
+// otherwise. Forcing focus back to the editor on every Esc would steal the keystroke
+// from dialogs and from the find bar's own fields.
 func (e *Editor) escape() {
+	if e.quickDialog != nil {
+		e.QuickClose()
+		return
+	}
 	if e.findBar == nil || !e.findBar.Visible() {
 		return
 	}
