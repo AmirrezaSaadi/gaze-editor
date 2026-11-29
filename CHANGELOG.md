@@ -11,6 +11,48 @@ Releases are published on the
 
 Nothing yet.
 
+## [1.15.0] - 2026-11-30
+
+The sidebar is a folder tree, and the tab bar is quieter.
+
+### Changed
+
+- **The files sidebar shows one folder instead of two sections.** The Open files and
+  Recent lists were a third way to reach the same buffers the tab bar already shows,
+  in a strip that ate a quarter of the window. `Ctrl+B` now gives a tree of a single
+  folder — the one you open from the header's folder button, remembered for next
+  time — and the panel is narrower (200 px). Opening a folder, opening a file and
+  reading the folder again are the whole of it.
+- **Tab chips are minimal.** The outlines added in 1.14.1 read as dated boxes. An
+  inactive chip is now just its name; the chip being edited, and the one under the
+  pointer, get a soft fill, and the close cross is drawn only for those two, so the
+  bar is a row of names until it is used.
+
+### Fixed
+
+- **A tab bar that appeared while the sidebar was open was laid out at its old
+  size**, so the chips were drawn on top of each other until something resized the
+  window. Showing or hiding the bar now lays the window out again; the find bar had
+  the same problem when it opened.
+- **Clicking a row in the tree did nothing; only the little arrow worked.** Fyne only
+  toggles a branch from its icon, so a folder row now toggles itself when clicked.
+  The row is also unselected after it is acted on, because Fyne does not report a
+  second click on the row that is already selected — which made re-opening the same
+  file, or closing a folder and opening it again, do nothing.
+- **Tab names sat high or low, differently in each chip.** The name and the cross were
+  positioned from one guessed line height at two different text sizes; each is now
+  centred on its own measured height.
+
+### Tests
+
+- `tabstrip_test.go`: the bar is laid out with a sane size when it appears with the
+  sidebar open, no two chips overlap, and a chip's name and cross are centred.
+- `filespanel_test.go` now covers the folder tree: what a folder lists, hidden names
+  and links to folders being left out, a folder read once until it is reloaded,
+  clicking a folder to open and close it, clicking a file to open it twice in a row,
+  the chosen folder surviving a restart, and the sidebar's width going to the text
+  when it is hidden.
+
 ## [1.14.1] - 2026-11-30
 
 ### Fixed

@@ -64,14 +64,12 @@ day-to-day features you actually reach for — no plugin system, no bloat.
   highlight, `Enter` opens it — an open file is switched to rather than read again —
   and `Esc` or *Close* puts the keyboard back in the text. With nothing typed the list
   keeps tab order and then recent order
-- **Files sidebar** — `Ctrl+B` (or the toolbar button) opens a tree beside the text
-  with the buffers that are open and the directories your recent files live in.
-  Expanding a folder lists what it holds — subdirectories first, hidden names left
-  out — so the recents are a way into a directory rather than a fixed list of ten:
-  click a name to open it, or click an open buffer to jump to its tab. A dot marks
-  the buffers with unsaved changes, the header's button re-reads the folders, and
-  whether the tree is shown is remembered. It starts hidden, so the text keeps the
-  window
+- **Files sidebar** — `Ctrl+B` (or the toolbar button) opens a tree of one folder
+  beside the text. The header names it and carries two buttons: open another folder
+  (it is remembered for next time) and read this one again. Clicking a folder opens
+  or closes it, clicking a file opens it in a tab; subdirectories come first, hidden
+  names are left out, and a link to a folder is skipped so the tree cannot be walked
+  in circles. It starts hidden, so the text keeps the window
 - **Find & replace** — next with wrap-around, match-case, **regex** (with `$1`
   capture groups), and a persisted **search history** (`Alt+Up` / `Alt+Down`);
   works across a whole large file, not just the visible window, and while the bar
