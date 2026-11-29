@@ -108,10 +108,18 @@ func isSubsequence(q, s string) bool {
 	return false
 }
 
-// quickMatches filters and ranks the candidates for a query.
+// quickMatches filters and ranks the candidates for a query. With nothing typed it
+// keeps the order the items came in - the buffers in tab order, then the recents -
+// because that is the order the two lists mean; a query sorts by match.
 func (e *Editor) quickMatches(query string) []quickItem {
 	q := strings.ToLower(strings.TrimSpace(query))
 	items := e.quickItems()
+	if q == "" {
+		if len(items) > quickMaxItems {
+			items = items[:quickMaxItems]
+		}
+		return items
+	}
 	type ranked struct {
 		item quickItem
 		rank int
@@ -125,6 +133,12 @@ func (e *Editor) quickMatches(query string) []quickItem {
 	sort.SliceStable(hits, func(i, j int) bool {
 		if hits[i].rank != hits[j].rank {
 			return hits[i].rank < hits[j].rank
+		}
+		// A buffer before a file when they match equally well: it is what the user
+		// already has open.
+		iTab, jTab := hits[i].item.tab >= 0, hits[j].item.tab >= 0
+		if iTab != jTab {
+			return iTab
 		}
 		return hits[i].item.label < hits[j].item.label
 	})
@@ -145,8 +159,12 @@ func (e *Editor) QuickOpen() {
 		return
 	}
 
-	entry := widget.NewEntry()
+	entry := newQuickEntry()
 	entry.SetPlaceHolder("Type a name")
+	entry.up = e.quickStep(-1)
+	entry.down = e.quickStep(1)
+	entry.accept = e.quickAccept
+	entry.cancel = e.QuickClose
 	e.quickEntry = entry
 	e.quickSel = 0
 
@@ -183,6 +201,58 @@ func (e *Editor) QuickOpen() {
 	d.SetOnClosed(e.quickClosed)
 	d.Show()
 	e.win.Canvas().Focus(entry)
+}
+
+// quickEntry is the Quick Open field. It is an ordinary text field with one
+// difference: Up, Down, Enter and Escape belong to the list and are taken before the
+// field sees them. Fyne hands every key to the object the canvas has focused, and an
+// entry has no use for Up and Down, so subclassing it is how the list hears them
+// while typing still goes where it should. It extends the base widget with itself, so
+// a click on the field focuses the subclass rather than the embedded entry.
+type quickEntry struct {
+	widget.Entry
+
+	up     func()
+	down   func()
+	accept func()
+	cancel func()
+}
+
+func newQuickEntry() *quickEntry {
+	q := &quickEntry{}
+	q.ExtendBaseWidget(q)
+	return q
+}
+
+func (q *quickEntry) TypedKey(ev *fyne.KeyEvent) {
+	switch ev.Name {
+	case fyne.KeyUp:
+		q.up()
+	case fyne.KeyDown:
+		q.down()
+	case fyne.KeyEnter, fyne.KeyReturn:
+		q.accept()
+	case fyne.KeyEscape:
+		q.cancel()
+	default:
+		q.Entry.TypedKey(ev)
+	}
+}
+
+// quickStep returns the handler for an arrow key: it moves the highlight by delta,
+// wrapping at either end, and scrolls the list to keep it in view.
+func (e *Editor) quickStep(delta int) func() {
+	return func() {
+		n := len(e.quickShown)
+		if n == 0 {
+			return
+		}
+		e.quickSel = (e.quickSel + delta + n) % n
+		if e.quickList != nil {
+			e.quickList.Select(e.quickSel)
+			e.quickList.ScrollTo(e.quickSel)
+		}
+	}
 }
 
 // quickRowText is one row: the name, then where it lives, so a long path is what

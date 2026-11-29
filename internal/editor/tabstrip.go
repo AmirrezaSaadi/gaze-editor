@@ -107,6 +107,7 @@ func (c *tabChip) CreateRenderer() fyne.WidgetRenderer {
 		cross: canvas.NewText("×", color.White),
 	}
 	r.bg.CornerRadius = 4
+	r.bg.StrokeWidth = 1
 	r.label.TextSize = theme.Size(theme.SizeNameText) - 1
 	r.label.Alignment = fyne.TextAlignLeading
 	r.cross.TextSize = theme.Size(theme.SizeNameText) + 2
@@ -211,32 +212,37 @@ func (r *chipRenderer) MinSize() fyne.Size {
 // edited, whether it has unsaved changes and whether the pointer is on it.
 func (r *chipRenderer) Refresh() {
 	c := r.chip
-	variant := fyne.CurrentApp().Settings().ThemeVariant()
+	variant := variantOf(c.ed)
 	th := c.Theme()
 	fg := th.Color(theme.ColorNameForeground, variant)
-	dim := th.Color(theme.ColorNameDisabled, variant)
+	dim := th.Color(theme.ColorNamePlaceHolder, variant)
 	accent := th.Color(theme.ColorNamePrimary, variant)
 
 	st := c.state()
 	active, dirty := st.active, st.dirty
 	c.shown = st
 
+	// A chip is always drawn: without a body an inactive one was just a name and a
+	// cross floating on the toolbar. The active chip is the colour of the page it
+	// leads to, outlined in the accent, so it reads as the tab that is open rather
+	// than as a selected list row.
 	r.bg.FillColor = color.Transparent
+	r.bg.StrokeColor = th.Color(theme.ColorNameInputBorder, variant)
 	r.label.Color = dim
+	r.cross.Color = tint(dim, 0xB0)
 	switch {
 	case active:
-		r.bg.FillColor = th.Color(theme.ColorNameSelection, variant)
+		r.bg.FillColor = th.Color(theme.ColorNameInputBackground, variant)
+		r.bg.StrokeColor = accent
 		r.label.Color = fg
+		r.cross.Color = fg
 	case c.hovered:
 		r.bg.FillColor = th.Color(theme.ColorNameHover, variant)
 		r.label.Color = fg
+		r.cross.Color = fg
 	}
 
 	r.label.Text = st.title
-	r.cross.Color = dim
-	if c.hovered || active {
-		r.cross.Color = fg
-	}
 	if dirty {
 		r.dot.FillColor = accent
 		r.dot.Show()
@@ -352,4 +358,12 @@ func (e *Editor) revealTab() {
 	case x+width > off+view:
 		e.tabStrip.ScrollToOffset(fyne.NewPos(x+width-view, 0))
 	}
+}
+
+// tint returns c with its alpha set to a, for the half-lit colours a chip uses for
+// its cross and its border.
+func tint(c color.Color, a uint8) color.NRGBA {
+	n := color.NRGBAModel.Convert(c).(color.NRGBA)
+	n.A = a
+	return n
 }

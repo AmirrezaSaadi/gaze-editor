@@ -60,9 +60,10 @@ day-to-day features you actually reach for — no plugin system, no bloat.
 - **Quick Open** — `Ctrl+P` lists the buffers that are open and the recent files
   that are not among them. A few letters narrow it: a name that starts with them
   comes first, then a folder that does, then a name that contains them, then the
-  letters appearing in order (`gz` finds `gaze.go`). `Enter` opens the first match —
-  an open file is switched to rather than read again — and `Esc` or *Close* puts the
-  keyboard back in the text
+  letters appearing in order (`gz` finds `gaze.go`). `Up` and `Down` move the
+  highlight, `Enter` opens it — an open file is switched to rather than read again —
+  and `Esc` or *Close* puts the keyboard back in the text. With nothing typed the list
+  keeps tab order and then recent order
 - **Files sidebar** — `Ctrl+B` (or the toolbar button) opens a tree beside the text
   with the buffers that are open and the directories your recent files live in.
   Expanding a folder lists what it holds — subdirectories first, hidden names left

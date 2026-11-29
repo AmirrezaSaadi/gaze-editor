@@ -50,7 +50,9 @@ type filesEntry struct {
 }
 
 // filesPanel is the sidebar itself: a widget that fixes its own width, so the text
-// beside it keeps a stable share of the window whatever the names in the tree are.
+// beside it keeps a stable share of the window whatever the names in the tree are. Its
+// right-hand edge carries a one-pixel rule, because Fyne's separator only draws
+// horizontally and the sidebar needs an edge the text does not share.
 type filesPanel struct {
 	widget.BaseWidget
 
@@ -64,8 +66,38 @@ func newFilesPanel(inner fyne.CanvasObject) *filesPanel {
 }
 
 func (p *filesPanel) CreateRenderer() fyne.WidgetRenderer {
-	return widget.NewSimpleRenderer(p.inner)
+	rule := canvas.NewRectangle(theme.Color(theme.ColorNameSeparator))
+	return &filesPanelRenderer{
+		panel:   p,
+		rule:    rule,
+		objects: []fyne.CanvasObject{p.inner, rule},
+	}
 }
+
+type filesPanelRenderer struct {
+	panel   *filesPanel
+	rule    *canvas.Rectangle
+	objects []fyne.CanvasObject
+}
+
+func (r *filesPanelRenderer) Layout(size fyne.Size) {
+	r.panel.inner.Resize(fyne.NewSize(size.Width-1, size.Height))
+	r.rule.Move(fyne.NewPos(size.Width-1, 0))
+	r.rule.Resize(fyne.NewSize(1, size.Height))
+}
+
+func (r *filesPanelRenderer) MinSize() fyne.Size {
+	return fyne.NewSize(filesPanelWidth, filesPanelMinHeight)
+}
+
+func (r *filesPanelRenderer) Refresh() {
+	r.rule.FillColor = theme.Color(theme.ColorNameSeparator)
+	r.rule.Refresh()
+}
+
+func (r *filesPanelRenderer) Objects() []fyne.CanvasObject { return r.objects }
+
+func (r *filesPanelRenderer) Destroy() {}
 
 // MinSize is the fixed width the layout gives the sidebar.
 func (p *filesPanel) MinSize() fyne.Size {
@@ -81,6 +113,7 @@ func (e *Editor) buildFiles() {
 	e.filesTree.HideSeparators = true
 
 	reload := newTipButton("", theme.ViewRefreshIcon(), "Read the folders again", e.reloadFiles)
+	reload.Importance = widget.LowImportance
 	e.bindTips(reload)
 	title := widget.NewLabelWithStyle("FILES", fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
 	head := container.NewBorder(nil, nil, container.NewPadded(title), reload)
@@ -91,6 +124,19 @@ func (e *Editor) buildFiles() {
 	if !e.app.Preferences().BoolWithFallback(prefFiles, false) {
 		e.filesPanel.Hide()
 	}
+}
+
+// syncFilesButton shows on the toolbar whether the files sidebar is on.
+func (e *Editor) syncFilesButton() {
+	if e.filesBtn == nil {
+		return
+	}
+	if e.FilesVisible() {
+		e.filesBtn.Importance = widget.MediumImportance
+	} else {
+		e.filesBtn.Importance = widget.LowImportance
+	}
+	e.filesBtn.Refresh()
 }
 
 // FilesVisible reports whether the sidebar is on screen.
@@ -119,6 +165,7 @@ func (e *Editor) SetFiles(show bool) {
 	} else {
 		e.filesPanel.Hide()
 	}
+	e.syncFilesButton()
 	if e.mainPane != nil {
 		e.mainPane.Refresh() // the text takes back the width, or gives it up
 	}

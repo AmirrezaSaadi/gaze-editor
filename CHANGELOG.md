@@ -11,6 +11,43 @@ Releases are published on the
 
 Nothing yet.
 
+## [1.14.1] - 2026-11-30
+
+### Fixed
+
+- **A light theme on a dark-mode desktop drew nearly white text on a near-white
+  page.** The syntax palette was chosen from `Settings().ThemeVariant()`, which reports
+  the operating system's preference, while Gaze hands Fyne a whole light or dark theme
+  — so the two disagree exactly when the user picks the theme the system did not. The
+  palette now comes from the theme manager, and a theme switch repaints it.
+
+### Changed
+
+- **Tab chips are drawn as chips.** An inactive tab was a name and a close cross
+  floating on the toolbar, with nothing to show where one chip ended and the next
+  began. Every chip now has an outline; the one being edited is filled with the page
+  colour and outlined in the accent, so the bar reads as a strip of tabs. Hovering
+  still lightens a chip, and the cross is dimmed until the chip is hovered or active.
+- **The new-tab button is chip-sized.** It was a full-height button filling the corner
+  of the strip; it is a flat, chip-height square now, at the same weight as the chips.
+- **The toolbar is a row of icons rather than a wall of boxes**: flat buttons that light
+  up on hover, a hairline under the toolbar and another above the status line, and the
+  files toggle reads as pressed while the sidebar is open.
+- **The find bar is inset and spaced**: padded like the toolbar, with a little air
+  between its two rows, and a flat close button that does not compete with *Next*.
+- **Quick Open takes the arrow keys.** `Up` and `Down` move the highlight while typing
+  still reaches the field — the field is a text entry that takes those four keys before
+  the entry sees them, so a click on it does not lose them either. With nothing typed
+  the list keeps the buffers in tab order and then the recents, instead of sorting the
+  whole list by name.
+
+### Tests
+
+- `TestPaletteFollowsTheTheme`: the light theme gets the light palette and the dark one
+  the dark palette, whatever the system reports.
+- `TestQuickOpenArrowKeys`, `TestQuickOpenClickKeepsTheArrows`: the arrows move and
+  wrap the highlight, Enter opens what they landed on, and a click keeps them working.
+
 ## [1.14.0] - 2026-11-30
 
 Quick Open: `Ctrl+P`.

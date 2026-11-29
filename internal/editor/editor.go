@@ -5,6 +5,7 @@ package editor
 
 import (
 	"fmt"
+	"image/color"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -80,6 +81,10 @@ type Editor struct {
 	tabBox   *fyne.Container
 	tabStrip *container.Scroll
 
+	// filesBtn is the toolbar's files toggle, so it can show whether the sidebar
+	// is on without the whole toolbar being rebuilt.
+	filesBtn *tipButton
+
 	// filesPanel is the sidebar of open buffers and recent directories, filesTree
 	// the tree inside it, filesBG its backdrop and filesItem its View-menu entry.
 	// mainPane is the container around the text, so showing or hiding the sidebar
@@ -94,7 +99,7 @@ type Editor struct {
 	// quickDialog is the open Quick Open field, if any, with the widgets inside it,
 	// the rows it is showing and the one Enter would take.
 	quickDialog *dialog.CustomDialog
-	quickEntry  *widget.Entry
+	quickEntry  *quickEntry
 	quickList   *widget.List
 	quickShown  []quickItem
 	quickSel    int
@@ -352,6 +357,7 @@ func (e *Editor) buildFindBar() {
 	replace := newTipButton("Replace", nil, "Replace the current match", e.ReplaceCurrent)
 	all := newTipButton("All", nil, "Replace every match", e.ReplaceAll)
 	close := newTipButton("", ftheme.CancelIcon(), "Close find bar (Esc)", e.HideFind)
+	close.Importance = widget.LowImportance
 	e.bindTips(next, replace, all, close)
 
 	findRow := container.NewBorder(nil, nil, nil,
@@ -359,28 +365,42 @@ func (e *Editor) buildFindBar() {
 	replaceRow := container.NewBorder(nil, nil, nil,
 		container.NewHBox(e.matchCase, e.regexCheck, replace, all), e.replEntry)
 
-	e.findBar = container.NewVBox(findRow, replaceRow)
+	// A little air between the two rows, and the whole bar inset from the window
+	// edge the way the toolbar is.
+	gap := canvas.NewRectangle(color.Transparent)
+	gap.SetMinSize(fyne.NewSize(1, ftheme.Size(ftheme.SizeNamePadding)))
+	e.findBar = container.NewPadded(container.NewVBox(findRow, gap, replaceRow))
 	e.findBar.Hide()
 }
 
 func (e *Editor) buildLayout() {
-	newBtn := newTipButton("", ftheme.DocumentCreateIcon(), "New file (Ctrl+N)", e.NewFile)
+	newBtn := newTipButton("", ftheme.ContentAddIcon(), "New file (Ctrl+N)", e.NewFile)
 	openBtn := newTipButton("", ftheme.FolderOpenIcon(), "Open file (Ctrl+O)", e.OpenFile)
 	saveBtn := newTipButton("", ftheme.DocumentSaveIcon(), "Save (Ctrl+S)", e.SaveFile)
 	findBtn := newTipButton("", ftheme.SearchReplaceIcon(), "Find & replace (Ctrl+F)", e.ShowFind)
-	filesBtn := newTipButton("", ftheme.ListIcon(), "Files (Ctrl+B)", e.ToggleFiles)
+	e.filesBtn = newTipButton("", ftheme.ListIcon(), "Files (Ctrl+B)", e.ToggleFiles)
 	themeBtn := newTipButton("", ftheme.ColorChromaticIcon(), "Toggle light/dark theme", e.ToggleTheme)
-	e.bindTips(newBtn, openBtn, saveBtn, findBtn, filesBtn, themeBtn)
+	e.bindTips(newBtn, openBtn, saveBtn, findBtn, e.filesBtn, themeBtn)
+	// Flat buttons: an editor toolbar is a row of icons, not a wall of boxes.
+	for _, b := range []*tipButton{newBtn, openBtn, saveBtn, findBtn, e.filesBtn, themeBtn} {
+		b.Importance = widget.LowImportance
+	}
+	e.syncFilesButton()
 
-	toolbar := container.NewHBox(newBtn, openBtn, saveBtn, findBtn, filesBtn, layout.NewSpacer(), themeBtn)
+	toolbar := container.NewPadded(container.NewHBox(newBtn, openBtn, saveBtn, findBtn,
+		e.filesBtn, layout.NewSpacer(), themeBtn))
 
 	e.buildTabBar()
 	e.buildFiles()
-	top := container.NewVBox(toolbar, e.tabBar, e.findBar)
+	// A hairline under the toolbar separates the chrome from the text, and one above
+	// the status line separates it from the bottom.
+	top := container.NewVBox(toolbar, widget.NewSeparator(), e.tabBar, e.findBar,
+		widget.NewSeparator())
 	// The status line is the middle of the bar, so it gets the width the readout
 	// on the right does not need and truncates instead of running into it.
 	e.loadSlot = container.NewStack()
-	bottom := container.NewBorder(nil, nil, e.loadSlot, container.NewPadded(e.info), container.NewPadded(e.status))
+	bottom := container.NewBorder(widget.NewSeparator(), nil,
+		e.loadSlot, container.NewPadded(e.info), container.NewPadded(e.status))
 	e.mainPane = container.NewBorder(top, bottom, e.filesPanel, nil, e.code)
 	e.win.SetContent(container.NewStack(e.mainPane, e.tipLayer))
 	e.refreshTabs()
@@ -997,11 +1017,15 @@ func (e *Editor) refreshMetrics() {
 func (e *Editor) buildTabBar() {
 	e.tabBox = container.NewHBox()
 	newBtn := newTipButton("", ftheme.ContentAddIcon(), "New file (Ctrl+N)", e.NewFile)
+	newBtn.Importance = widget.LowImportance
 	e.bindTips(newBtn)
 	// A tall enough scroller that one line of chips shows without a vertical bar.
 	e.tabStrip = container.NewHScroll(e.tabBox)
 	e.tabStrip.SetMinSize(fyne.NewSize(120, tabStripHeight()))
-	e.tabBar = newTabBarWidget(e, container.NewBorder(nil, nil, nil, newBtn, e.tabStrip))
+	// The button is a chip-sized square beside the chips rather than a full-height
+	// box: a grid wrap fixes its cell and a centre keeps it in the middle of the bar.
+	add := container.NewGridWrap(fyne.NewSize(tabChipHeight(), tabChipHeight()), newBtn)
+	e.tabBar = newTabBarWidget(e, container.NewBorder(nil, nil, nil, container.NewCenter(add), e.tabStrip))
 	e.tabBar.Hide()
 }
 

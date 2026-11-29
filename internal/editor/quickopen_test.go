@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/test"
 )
 
@@ -143,6 +145,66 @@ func TestQuickOpenCloses(t *testing.T) {
 	test.Type(e.code, "x")
 	if got := bufferText(e); got != "x" {
 		t.Fatalf("buffer = %q after typing, want x", got)
+	}
+}
+
+// The arrow keys move the highlight while the field keeps the keyboard: Up and Down
+// wrap at either end, and Enter opens whatever they landed on.
+func TestQuickOpenArrowKeys(t *testing.T) {
+	e := newTestEditor(t)
+	dir := t.TempDir()
+	writeFiles(t, dir, "alpha.txt", "beta.txt", "gamma.txt")
+	e.addRecent(filepath.Join(dir, "alpha.txt"))
+	e.addRecent(filepath.Join(dir, "beta.txt"))
+	e.addRecent(filepath.Join(dir, "gamma.txt"))
+
+	e.QuickOpen()
+	// The untitled buffer the editor starts with, then the recents newest first.
+	if got := len(e.quickShown); got != 4 {
+		t.Fatalf("%d rows, want 4", got)
+	}
+	if e.quickSel != 0 {
+		t.Fatalf("highlight starts at %d", e.quickSel)
+	}
+	e.quickEntry.TypedKey(&fyne.KeyEvent{Name: fyne.KeyDown})
+	if e.quickSel != 1 {
+		t.Fatalf("highlight = %d after Down, want 1", e.quickSel)
+	}
+	e.quickEntry.TypedKey(&fyne.KeyEvent{Name: fyne.KeyUp})
+	if e.quickSel != 0 {
+		t.Fatalf("highlight = %d after Up, want 0", e.quickSel)
+	}
+	e.quickEntry.TypedKey(&fyne.KeyEvent{Name: fyne.KeyUp}) // wraps round to the last row
+	if e.quickSel != 3 {
+		t.Fatalf("highlight = %d after Up at the top, want 3", e.quickSel)
+	}
+	e.quickEntry.TypedKey(&fyne.KeyEvent{Name: fyne.KeyEnter})
+	if e.quickDialog != nil {
+		t.Fatal("Enter did not close the field")
+	}
+	if got := bufferText(e); got != "alpha.txt\n" {
+		t.Fatalf("buffer = %q after Enter on the last row, want alpha.txt", got)
+	}
+}
+
+// Clicking the field leaves the field focused, so the arrows keep working after the
+// mouse has been used.
+func TestQuickOpenClickKeepsTheArrows(t *testing.T) {
+	e := newTestEditor(t)
+	dir := t.TempDir()
+	writeFiles(t, dir, "a.txt", "b.txt")
+	e.addRecent(filepath.Join(dir, "a.txt"))
+	e.addRecent(filepath.Join(dir, "b.txt"))
+	e.QuickOpen()
+
+	e.quickEntry.MouseDown(&desktop.MouseEvent{}) // what a click on the field does
+	f, ok := e.win.Canvas().Focused().(*quickEntry)
+	if !ok || f != e.quickEntry {
+		t.Fatalf("focused = %T after a click, want the field", e.win.Canvas().Focused())
+	}
+	f.TypedKey(&fyne.KeyEvent{Name: fyne.KeyDown})
+	if e.quickSel != 1 {
+		t.Fatalf("highlight = %d after Down from a clicked field, want 1", e.quickSel)
 	}
 }
 
