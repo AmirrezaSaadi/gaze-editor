@@ -11,6 +11,40 @@ Releases are published on the
 
 Nothing yet.
 
+## [1.13.0] - 2026-11-29
+
+A file tree beside the text.
+
+### Added
+
+- **Files sidebar** — `Ctrl+B` opens a tree of the buffers that are open and the
+  directories the recent files live in. Any folder in it can be expanded to list
+  what it holds, so the recent list is a way into a directory rather than ten flat
+  entries: subdirectories come first, hidden names are left out, a listing is capped
+  at 500 entries and read once (the header's button reads the folders again). Clicking
+  a name opens it in a tab; clicking an open buffer jumps to its tab; either way the
+  keyboard goes back to the text. A dot marks a buffer with unsaved changes and
+  follows typing and saving. The sidebar asks the layout for a fixed width, so the
+  text does not shift as names change length, and whether it is shown is persisted —
+  it starts hidden, because the window's text is what the window is for. A toolbar
+  button and a checkable *View → Files* entry do the same thing.
+- A link that points at a directory is left out of a listing, so the tree cannot be
+  walked in circles; a file's link is listed and opened.
+
+### Changed
+
+- The README's limitation that line commands only work on the caret's line was out of
+  date: `Tab` and `Shift+Tab` have indented a multi-line selection since 1.11.0. It
+  is now stated for what it is — move and duplicate are still per line.
+
+### Tests
+
+- `filespanel_test.go`: the tree lists the open buffers live and marks a dirty one,
+  groups recent files by directory, sorts subdirectories before files and skips hidden
+  names, remembers a listing until it is reloaded, opens a file and switches to a tab
+  when chosen from the tree, and shows, hides and restores the sidebar (the text taking
+  back the width).
+
 ## [1.12.2] - 2026-11-29
 
 ### Fixed

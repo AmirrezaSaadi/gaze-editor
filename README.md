@@ -57,6 +57,14 @@ day-to-day features you actually reach for — no plugin system, no bloat.
   caret where it was on a bare launch
 - **Drag & drop** a file onto the window to open it
 - **Recent files** — persisted list (max 10) under *File → Open Recent*
+- **Files sidebar** — `Ctrl+B` (or the toolbar button) opens a tree beside the text
+  with the buffers that are open and the directories your recent files live in.
+  Expanding a folder lists what it holds — subdirectories first, hidden names left
+  out — so the recents are a way into a directory rather than a fixed list of ten:
+  click a name to open it, or click an open buffer to jump to its tab. A dot marks
+  the buffers with unsaved changes, the header's button re-reads the folders, and
+  whether the tree is shown is remembered. It starts hidden, so the text keeps the
+  window
 - **Find & replace** — next with wrap-around, match-case, **regex** (with `$1`
   capture groups), and a persisted **search history** (`Alt+Up` / `Alt+Down`);
   works across a whole large file, not just the visible window, and while the bar
@@ -291,8 +299,8 @@ lines first.
   over plain text.
 - **Find/replace materialises the document once per command**, because `^`, `$`
   and `$1` need the whole text. It is released as soon as the command finishes.
-- The line commands (indent, move, duplicate) act on the caret's line; there is
-  no block indent over a multi-line selection yet.
+- Move line up/down and duplicate act on the caret's line; indent and outdent
+  (`Tab` / `Shift+Tab`) work over a whole multi-line selection.
 - Large-file mode (over 16 MiB) keeps trailing whitespace: trimming on save
   would have to rewrite the whole document to mirror it back into the buffer.
 - Files over 2 GiB are refused rather than loaded. The limit is the line index
