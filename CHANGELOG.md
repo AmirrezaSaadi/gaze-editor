@@ -11,6 +11,30 @@ Releases are published on the
 
 Nothing yet.
 
+## [1.14.0] - 2026-11-30
+
+Quick Open: `Ctrl+P`.
+
+### Added
+
+- **Quick Open** — `Ctrl+P` opens a field that lists the buffers that are open and the
+  recent files that are not among them. Typing narrows the list by rank: a file name
+  that starts with the query first, then a word of its directory that does, then a
+  name containing it, then the letters appearing in order (`gz` finds `gaze.go`), with
+  ties broken by name. The first match is highlighted as you type, so `Enter` opens it
+  without touching the mouse; an open file is switched to rather than read again.
+  `Esc` closes the field, and so does the dialog's button; either way the keyboard goes
+  back to the text. A recent file that has gone from the disk still appears, and
+  opening it reports the problem the way any open does.
+- `File → Quick Open...` names the same command.
+
+### Tests
+
+- `quickopen_test.go`: the ranking order, buffers before recent files with an open file
+  listed once, filtering and `Enter`, an empty result leaving the field up, switching to
+  an open buffer instead of reopening it, closing and restoring the keyboard, and
+  Escape.
+
 ## [1.13.0] - 2026-11-29
 
 A file tree beside the text.
