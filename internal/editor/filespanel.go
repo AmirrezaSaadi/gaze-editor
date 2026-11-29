@@ -4,27 +4,29 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"strconv"
 	"strings"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 )
 
-// The files sidebar is a tree of the buffers that are open and the directories the
-// recent files live in. Any directory in it can be opened to list what it holds, so
-// the recent entries are a way in rather than a fixed list of ten. It is hidden
-// until it is asked for: the window's text is what it is for.
+// The files sidebar is a tree of one directory: the folder the user opened, listing
+// what it holds, with any folder in it expandable in turn. It is a way into the
+// filesystem, not a second list of the buffers - those are the tab bar's job. It is
+// hidden until it is asked for: the window's text is what it is for.
 
 const (
-	// prefFiles remembers whether the tree is shown.
-	prefFiles = "showFiles"
+	// prefFiles remembers whether the tree is shown, and prefFilesRoot the folder it
+	// shows.
+	prefFiles     = "showFiles"
+	prefFilesRoot = "filesRoot"
 	// filesPanelWidth is the width the tree asks the layout for. It is fixed so the
 	// text does not shift sideways as the names in the tree change length.
-	filesPanelWidth = 236
+	filesPanelWidth = 200
 	// filesPanelMinHeight keeps the tree's share of a small window sensible.
 	filesPanelMinHeight = 120
 	// filesMaxEntries caps what one directory contributes: a folder with a hundred
@@ -32,15 +34,11 @@ const (
 	filesMaxEntries = 500
 )
 
-// Tree node ids. The root is "", which holds the two sections. A node id carries
-// the path it stands for, so the tree needs no lookup table of its own.
+// Tree node ids. The root is "", which lists the folder being shown; a node id
+// carries the path it stands for, so the tree needs no lookup table of its own.
 const (
-	filesOpenNode   = "open"   // the buffers that are open
-	filesRecentNode = "recent" // the directories the recent files live in
-	filesGroupNode  = "group:" // a directory of the recent list, shown by its path
-	filesDirNode    = "dir:"   // a directory inside the tree, shown by its name
-	filesTabNode    = "tab:"   // an open buffer
-	filesFileNode   = "file:"  // a file, opened when it is chosen
+	filesDirNode  = "dir:"  // a directory, opened and closed when it is clicked
+	filesFileNode = "file:" // a file, opened when it is clicked
 )
 
 // filesEntry is one name in a directory listing.
@@ -112,18 +110,99 @@ func (e *Editor) buildFiles() {
 	e.filesTree.OnSelected = e.filesSelected
 	e.filesTree.HideSeparators = true
 
-	reload := newTipButton("", theme.ViewRefreshIcon(), "Read the folders again", e.reloadFiles)
-	reload.Importance = widget.LowImportance
-	e.bindTips(reload)
-	title := widget.NewLabelWithStyle("FILES", fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
-	head := container.NewBorder(nil, nil, container.NewPadded(title), reload)
+	reload := newTipButton("", theme.ViewRefreshIcon(), "Read the folder again", e.reloadFiles)
+	pick := newTipButton("", theme.FolderOpenIcon(), "Show another folder", e.chooseFilesRoot)
+	reload.Importance, pick.Importance = widget.LowImportance, widget.LowImportance
+	e.bindTips(reload, pick)
+
+	e.filesTitle = widget.NewLabel("")
+	e.filesTitle.TextStyle = fyne.TextStyle{Monospace: true}
+	e.filesTitle.Truncation = fyne.TextTruncateEllipsis
+	head := container.NewBorder(nil, nil,
+		container.NewPadded(e.filesTitle), container.NewHBox(pick, reload))
 
 	e.filesBG = canvas.NewRectangle(theme.Color(theme.ColorNameInputBackground))
 	body := container.NewBorder(head, nil, nil, nil, e.filesTree)
 	e.filesPanel = newFilesPanel(container.NewStack(e.filesBG, body))
+	e.setFilesRoot(e.filesRootDir(), false)
 	if !e.app.Preferences().BoolWithFallback(prefFiles, false) {
 		e.filesPanel.Hide()
 	}
+}
+
+// filesRootDir is the folder the tree starts in: the one last shown, else the
+// directory of the file being edited, else the working directory.
+func (e *Editor) filesRootDir() string {
+	if dir := e.app.Preferences().String(prefFilesRoot); dir != "" {
+		if st, err := os.Stat(dir); err == nil && st.IsDir() {
+			return dir
+		}
+	}
+	if e.currentFile != "" {
+		return filepath.Dir(e.currentFile)
+	}
+	if home, err := os.UserHomeDir(); err == nil {
+		return home
+	}
+	if wd, err := os.Getwd(); err == nil {
+		return wd
+	}
+	return string(filepath.Separator)
+}
+
+// FilesRoot reports the folder the tree shows.
+func (e *Editor) FilesRoot() string { return e.filesRoot }
+
+// SetFilesRoot shows dir in the tree and remembers it.
+func (e *Editor) SetFilesRoot(dir string) { e.setFilesRoot(dir, true) }
+
+// setFilesRoot changes the folder the tree shows. With remember set the choice is
+// persisted, and the branches that were open belong to the old folder, so they go.
+func (e *Editor) setFilesRoot(dir string, remember bool) {
+	if dir == "" {
+		return
+	}
+	if abs, err := filepath.Abs(dir); err == nil {
+		dir = abs
+	}
+	e.filesRoot = dir
+	e.dirCache = map[string][]filesEntry{}
+	if remember {
+		e.app.Preferences().SetString(prefFilesRoot, dir)
+		if e.filesTree != nil {
+			e.filesTree.CloseAllBranches()
+			e.filesTree.Refresh()
+		}
+		e.setStatus("folder: " + homePath(dir))
+	}
+	e.updateFilesTitle()
+}
+
+// chooseFilesRoot asks for a folder and shows it.
+func (e *Editor) chooseFilesRoot() {
+	d := dialog.NewFolderOpen(func(uri fyne.ListableURI, err error) {
+		if err != nil || uri == nil {
+			return
+		}
+		e.SetFilesRoot(uri.Path())
+		e.filesPanel.Show()
+		e.SetFiles(true)
+		e.refreshFiles()
+	}, e.win)
+	d.Show()
+}
+
+// updateFilesTitle names the folder in the header by its own name, which is what fits
+// in a narrow bar and what the user calls it; a bare root keeps its slash.
+func (e *Editor) updateFilesTitle() {
+	if e.filesTitle == nil {
+		return
+	}
+	name := filepath.Base(e.filesRoot)
+	if name == "" || name == string(filepath.Separator) || name == "." {
+		name = e.filesRoot
+	}
+	e.filesTitle.SetText(shorten(name, 22))
 }
 
 // syncFilesButton shows on the toolbar whether the files sidebar is on.
@@ -172,8 +251,8 @@ func (e *Editor) SetFiles(show bool) {
 	e.takeFocus()
 }
 
-// refreshFiles redraws the tree after the set of buffers or the recent list
-// changed. Directory listings are kept; the header's button re-reads them.
+// refreshFiles redraws the tree. Directory listings are kept; the header's button
+// re-reads them.
 func (e *Editor) refreshFiles() {
 	if e.filesTree != nil {
 		e.filesTree.Refresh()
@@ -190,22 +269,12 @@ func (e *Editor) reloadFiles() {
 
 // --- the tree's data ---------------------------------------------------------
 
-// filesChildren returns the child node ids of uid, reading a directory when uid
-// stands for one.
+// filesChildren returns the child node ids of uid: the entries of the folder being
+// shown for the root, the entries of a folder for a folder node.
 func (e *Editor) filesChildren(uid string) []string {
 	switch {
 	case uid == "":
-		return []string{filesOpenNode, filesRecentNode}
-	case uid == filesOpenNode:
-		out := make([]string, 0, len(e.tabs))
-		for i := range e.tabs {
-			out = append(out, filesTabNode+strconv.Itoa(i))
-		}
-		return out
-	case uid == filesRecentNode:
-		return e.recentGroups()
-	case strings.HasPrefix(uid, filesGroupNode):
-		return e.dirChildren(strings.TrimPrefix(uid, filesGroupNode))
+		return e.dirChildren(e.filesRoot)
 	case strings.HasPrefix(uid, filesDirNode):
 		return e.dirChildren(strings.TrimPrefix(uid, filesDirNode))
 	}
@@ -214,11 +283,7 @@ func (e *Editor) filesChildren(uid string) []string {
 
 // filesBranch reports whether a node can be opened.
 func (e *Editor) filesBranch(uid string) bool {
-	switch uid {
-	case "", filesOpenNode, filesRecentNode:
-		return true
-	}
-	return strings.HasPrefix(uid, filesDirNode) || strings.HasPrefix(uid, filesGroupNode)
+	return uid == "" || strings.HasPrefix(uid, filesDirNode)
 }
 
 // filesCreate builds a row: a monospaced label, so names line up.
@@ -239,21 +304,6 @@ func (e *Editor) filesUpdate(uid string, _ bool, obj fyne.CanvasObject) {
 // filesLabel is what a node is called.
 func (e *Editor) filesLabel(uid string) string {
 	switch {
-	case uid == filesOpenNode:
-		return "Open files"
-	case uid == filesRecentNode:
-		return "Recent"
-	case strings.HasPrefix(uid, filesTabNode):
-		i, err := strconv.Atoi(strings.TrimPrefix(uid, filesTabNode))
-		if err != nil || i < 0 || i >= len(e.tabs) {
-			return ""
-		}
-		if e.TabDirty(i) {
-			return e.tabs[i].title() + " *"
-		}
-		return e.tabs[i].title()
-	case strings.HasPrefix(uid, filesGroupNode):
-		return homePath(strings.TrimPrefix(uid, filesGroupNode))
 	case strings.HasPrefix(uid, filesDirNode):
 		return filepath.Base(strings.TrimPrefix(uid, filesDirNode))
 	case strings.HasPrefix(uid, filesFileNode):
@@ -262,35 +312,21 @@ func (e *Editor) filesLabel(uid string) string {
 	return ""
 }
 
-// filesSelected opens what was clicked: a buffer jumps to its tab, a file opens in
-// one. A directory only opens and closes. Either way the keyboard goes back to the
-// text, because the tree is not something to type into.
+// filesSelected acts on what was clicked: a folder opens or closes, a file opens in a
+// buffer. Fyne only toggles a branch from its little arrow, so clicking the row does
+// it here as well. The node is unselected afterwards, because Fyne does not report a
+// second click on a row that is already selected - and opening the same file twice,
+// or closing and reopening a folder, has to work.
 func (e *Editor) filesSelected(uid string) {
 	defer e.takeFocus()
-	switch {
-	case strings.HasPrefix(uid, filesTabNode):
-		if i, err := strconv.Atoi(strings.TrimPrefix(uid, filesTabNode)); err == nil {
-			e.activate(i)
-		}
-	case strings.HasPrefix(uid, filesFileNode):
-		e.OpenPath(strings.TrimPrefix(uid, filesFileNode))
+	defer e.filesTree.Unselect(uid)
+	if e.filesBranch(uid) {
+		e.filesTree.ToggleBranch(uid)
+		return
 	}
-}
-
-// recentGroups is the directory of each recent file, in the order the files were
-// last used, one node per directory.
-func (e *Editor) recentGroups() []string {
-	out := []string{}
-	seen := map[string]bool{}
-	for _, p := range e.recentFiles() {
-		dir := filepath.Dir(p)
-		if seen[dir] {
-			continue
-		}
-		seen[dir] = true
-		out = append(out, filesGroupNode+dir)
+	if path := strings.TrimPrefix(uid, filesFileNode); path != "" {
+		e.OpenPath(path)
 	}
-	return out
 }
 
 // dirChildren lists a directory: its subdirectories first, then its files.

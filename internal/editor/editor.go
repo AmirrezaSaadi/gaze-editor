@@ -91,8 +91,10 @@ type Editor struct {
 	// can lay the window out again.
 	filesPanel *filesPanel
 	filesTree  *widget.Tree
+	filesTitle *widget.Label
 	filesBG    *canvas.Rectangle
 	filesItem  *fyne.MenuItem
+	filesRoot  string
 	dirCache   map[string][]filesEntry
 	mainPane   *fyne.Container
 
@@ -620,10 +622,8 @@ func (e *Editor) updateTitle() {
 	}
 	e.lastTitle = title
 	e.win.SetTitle(title)
-	// The unsaved-changes dot in the tab bar and in the file tree follows the one
-	// in the title.
+	// The unsaved-changes dot in the tab bar follows the one in the title.
 	e.refreshChips()
-	e.refreshFiles()
 }
 
 // updateInfo refreshes the compact cursor/document readout in the status bar.

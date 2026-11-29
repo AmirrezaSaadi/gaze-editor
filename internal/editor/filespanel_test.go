@@ -45,136 +45,137 @@ func writeFiles(t *testing.T, dir string, names ...string) {
 	}
 }
 
-// The tree's first section is the buffers that are open, named as the tabs name
-// them and marked when one has unsaved changes.
-func TestFilesTreeListsOpenBuffers(t *testing.T) {
+// The tree is one folder: subdirectories first, then files, each sorted by name
+// ignoring case, and the header names the folder.
+func TestFilesTreeShowsTheFolder(t *testing.T) {
 	e := newTestEditor(t)
 	dir := t.TempDir()
-	writeFiles(t, dir, "one.txt", "two.txt")
-	e.OpenPath(filepath.Join(dir, "one.txt"))
-	e.OpenPath(filepath.Join(dir, "two.txt"))
+	writeFiles(t, dir, "keep.txt", "Build.txt", "sub/inner.txt")
 
-	if got, want := filesChildLabels(e, filesOpenNode), []string{"one.txt", "two.txt"}; !sameStrings(got, want) {
-		t.Fatalf("open files = %v, want %v", got, want)
+	e.SetFilesRoot(dir)
+	if got := e.FilesRoot(); got != dir {
+		t.Fatalf("root = %q, want %q", got, dir)
 	}
-	if e.TabCount() != 2 {
-		t.Fatalf("%d buffers after opening two files", e.TabCount())
+	if got, want := filesChildLabels(e, ""), []string{"sub", "Build.txt", "keep.txt"}; !sameStrings(got, want) {
+		t.Fatalf("listing = %v, want %v", got, want)
 	}
-	test.Type(e.code, "x")
-	if got, want := filesChildLabels(e, filesOpenNode), []string{"one.txt", "two.txt *"}; !sameStrings(got, want) {
-		t.Fatalf("open files = %v, want %v after editing the second", got, want)
-	}
-}
-
-// The Recent section holds the directory of each recent file once, and opening one
-// lists what the directory holds.
-func TestFilesTreeGroupsRecentByDirectory(t *testing.T) {
-	e := newTestEditor(t)
-	first, second := t.TempDir(), t.TempDir()
-	writeFiles(t, first, "a.txt", "b.txt", "sub/c.txt")
-	writeFiles(t, second, "d.txt")
-
-	e.addRecent(filepath.Join(first, "a.txt"))
-	e.addRecent(filepath.Join(first, "b.txt"))
-	e.addRecent(filepath.Join(second, "d.txt"))
-
-	if got, want := filesChildLabels(e, filesRecentNode), []string{second, first}; !sameStrings(got, want) {
-		t.Fatalf("recent folders = %v, want %v", got, want)
-	}
-	// Subdirectories come before files, each sorted by name ignoring case.
-	if got, want := filesChildLabels(e, filesGroupNode+first), []string{"sub", "a.txt", "b.txt"}; !sameStrings(got, want) {
-		t.Fatalf("listing of %s = %v, want %v", first, got, want)
-	}
-	if got, want := filesChildLabels(e, filesDirNode+filepath.Join(first, "sub")), []string{"c.txt"}; !sameStrings(got, want) {
+	if got, want := filesChildLabels(e, filesDirNode+filepath.Join(dir, "sub")), []string{"inner.txt"}; !sameStrings(got, want) {
 		t.Fatalf("listing of sub = %v, want %v", got, want)
 	}
-	if !e.filesBranch(filesGroupNode + first) {
-		t.Fatal("a recent folder should be a branch")
+	if !e.filesBranch("") || !e.filesBranch(filesDirNode+filepath.Join(dir, "sub")) {
+		t.Fatal("the root and its folders should be branches")
 	}
-	if e.filesBranch(filesFileNode + filepath.Join(first, "a.txt")) {
+	if e.filesBranch(filesFileNode + filepath.Join(dir, "keep.txt")) {
 		t.Fatal("a file should not be a branch")
+	}
+	if got, want := e.filesTitle.Text, filepath.Base(dir); got != want {
+		t.Fatalf("header = %q, want %q", got, want)
 	}
 }
 
-// Hidden names are left out of a listing, and a name that cannot be read does not
-// take the rest of the folder with it.
+// Hidden names are left out, and a link that points at a folder is skipped so the
+// tree cannot be walked in circles.
 func TestFilesTreeSkipsHiddenNames(t *testing.T) {
 	e := newTestEditor(t)
 	dir := t.TempDir()
-	writeFiles(t, dir, "keep.txt", ".hidden", ".git/config", "Build.txt")
+	writeFiles(t, dir, "keep.txt", ".hidden", ".git/config")
 	if err := os.Symlink(dir, filepath.Join(dir, "loop")); err != nil {
 		t.Logf("no symlinks here: %v", err)
 	}
 
-	got := filesChildLabels(e, filesGroupNode+dir)
-	want := []string{"Build.txt", "keep.txt"}
+	e.SetFilesRoot(dir)
+	got := filesChildLabels(e, "")
+	want := []string{"keep.txt"}
 	if len(got) > 0 && got[0] == "loop" {
-		want = append([]string{"loop"}, want...)
+		t.Fatalf("a link to a folder was listed: %v", got)
 	}
 	if !sameStrings(got, want) {
 		t.Fatalf("listing = %v, want %v", got, want)
 	}
-	if _, ok := e.dirCache[dir]; !ok {
-		t.Fatal("the directory was not remembered")
-	}
 }
 
-// A directory listing is read once: opening and closing a folder again does not
-// touch the disk.
+// A folder is read once: walking in and out of it again does not touch the disk. The
+// header's button is what re-reads.
 func TestFilesTreeRemembersListings(t *testing.T) {
 	e := newTestEditor(t)
 	dir := t.TempDir()
 	writeFiles(t, dir, "a.txt")
-	if ids := e.filesChildren(filesGroupNode + dir); len(ids) != 1 {
+
+	e.SetFilesRoot(dir)
+	if ids := e.filesChildren(""); len(ids) != 1 {
 		t.Fatalf("listing = %v", ids)
 	}
 	writeFiles(t, dir, "later.txt") // added behind the tree's back
-	if ids := e.filesChildren(filesGroupNode + dir); len(ids) != 1 {
+	if ids := e.filesChildren(""); len(ids) != 1 {
 		t.Fatalf("a second walk re-read the folder: %v", ids)
 	}
 	e.reloadFiles()
-	if ids := e.filesChildren(filesGroupNode + dir); len(ids) != 2 {
+	if ids := e.filesChildren(""); len(ids) != 2 {
 		t.Fatalf("listing after a reload = %v, want the new file too", ids)
 	}
 }
 
-// Choosing a file opens it in a buffer, and choosing an open buffer shows its tab.
-func TestFilesTreeSelectionOpensAndSwitches(t *testing.T) {
+// Clicking a folder opens it and clicking it again closes it: the row is the target,
+// not just the little arrow beside it. Clicking a file opens it, and clicking the
+// same file again after its tab is gone opens it again.
+func TestFilesTreeClicks(t *testing.T) {
 	e := newTestEditor(t)
 	dir := t.TempDir()
-	writeFiles(t, dir, "one.txt", "two.txt")
-	one, two := filepath.Join(dir, "one.txt"), filepath.Join(dir, "two.txt")
+	writeFiles(t, dir, "one.txt", "sub/inner.txt")
+	e.SetFilesRoot(dir)
 
-	e.filesSelected(filesFileNode + one)
+	sub := filesDirNode + filepath.Join(dir, "sub")
+	e.filesTree.Select(sub)
+	if !e.filesTree.IsBranchOpen(sub) {
+		t.Fatal("clicking a folder did not open it")
+	}
+	e.filesTree.Select(sub)
+	if e.filesTree.IsBranchOpen(sub) {
+		t.Fatal("clicking an open folder did not close it")
+	}
+
+	one := filesFileNode + filepath.Join(dir, "one.txt")
+	e.filesTree.Select(one)
 	if got := bufferText(e); got != "one.txt\n" {
-		t.Fatalf("buffer = %q after choosing one.txt", got)
+		t.Fatalf("buffer = %q after clicking one.txt, want its text", got)
 	}
-	e.filesSelected(filesFileNode + two)
-	if got := bufferText(e); got != "two.txt\n" {
-		t.Fatalf("buffer = %q after choosing two.txt", got)
+	e.CloseTab()
+	if e.TabCount() != 1 || e.tabs[0].path != "" {
+		t.Fatalf("the tab did not close: %d buffers", e.TabCount())
 	}
-	if e.TabCount() != 2 {
-		t.Fatalf("%d buffers, want 2", e.TabCount())
-	}
-	e.filesSelected(filesTabNode + "0")
+	e.filesTree.Select(one) // the same row, a second time
 	if got := bufferText(e); got != "one.txt\n" {
-		t.Fatalf("buffer = %q after choosing the first tab", got)
+		t.Fatalf("buffer = %q after clicking one.txt again, want its text", got)
 	}
 	if f := e.win.Canvas().Focused(); f != e.code {
-		t.Fatalf("focused = %T after choosing from the tree, want the text", f)
+		t.Fatalf("focused = %T after a click in the tree, want the text", f)
 	}
 }
 
-// The sidebar starts hidden, and the choice is remembered.
+// The folder being shown is remembered, and comes back on the next launch.
+func TestFilesRootIsRemembered(t *testing.T) {
+	e := newTestEditor(t)
+	dir := t.TempDir()
+	e.SetFilesRoot(dir)
+
+	w := test.NewWindow(nil)
+	second := New(e.app, w)
+	second.BuildUI()
+	if got := second.FilesRoot(); got != dir {
+		t.Fatalf("root after a restart = %q, want %q", got, dir)
+	}
+}
+
+// The sidebar starts hidden, and the choice is remembered. Showing it takes width
+// from the text and hiding it gives the width back.
 func TestFilesSidebarToggles(t *testing.T) {
 	e := newTestEditor(t)
 	if e.FilesVisible() {
 		t.Fatal("the sidebar should start hidden")
 	}
-	widthHidden := 0.0
 	e.win.Resize(fyne.NewSize(900, 650))
 	e.win.Content().Resize(fyne.NewSize(900, 650))
-	widthHidden = float64(e.code.Size().Width)
+	widthHidden := float64(e.code.Size().Width)
 
 	e.SetFiles(true)
 	if !e.FilesVisible() {
@@ -186,9 +187,8 @@ func TestFilesSidebarToggles(t *testing.T) {
 	if e.filesItem != nil && !e.filesItem.Checked {
 		t.Fatal("the View entry did not follow")
 	}
-	shown := float64(e.code.Size().Width)
-	if shown >= widthHidden {
-		t.Fatalf("the text is %v wide beside a %v-wide sidebar, was %v", shown, filesPanelWidth, widthHidden)
+	if shown := float64(e.code.Size().Width); shown >= widthHidden {
+		t.Fatalf("the text is %v wide beside the sidebar, was %v", shown, widthHidden)
 	}
 
 	e.ToggleFiles()
@@ -211,7 +211,6 @@ func TestFilesSidebarRestoresShown(t *testing.T) {
 	e := newTestEditor(t)
 	e.SetFiles(true)
 
-	// A second editor over the same app is what a restart looks like.
 	w := test.NewWindow(nil)
 	second := New(e.app, w)
 	second.BuildUI()
