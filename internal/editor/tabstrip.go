@@ -298,6 +298,7 @@ func (e *Editor) refreshTabs() {
 		e.tabBar.Hide()
 	}
 	e.revealTab()
+	e.refreshFiles() // the tree names the buffers that are open
 }
 
 // refreshChips repaints the chips whose dot or fill has changed, which is how the

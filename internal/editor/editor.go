@@ -80,6 +80,17 @@ type Editor struct {
 	tabBox   *fyne.Container
 	tabStrip *container.Scroll
 
+	// filesPanel is the sidebar of open buffers and recent directories, filesTree
+	// the tree inside it, filesBG its backdrop and filesItem its View-menu entry.
+	// mainPane is the container around the text, so showing or hiding the sidebar
+	// can lay the window out again.
+	filesPanel *filesPanel
+	filesTree  *widget.Tree
+	filesBG    *canvas.Rectangle
+	filesItem  *fyne.MenuItem
+	dirCache   map[string][]filesEntry
+	mainPane   *fyne.Container
+
 	// restoreQueue holds the files of the previous session still to reopen, and
 	// restoreActive which of them was being edited.
 	restoreQueue  []string
@@ -349,19 +360,21 @@ func (e *Editor) buildLayout() {
 	openBtn := newTipButton("", ftheme.FolderOpenIcon(), "Open file (Ctrl+O)", e.OpenFile)
 	saveBtn := newTipButton("", ftheme.DocumentSaveIcon(), "Save (Ctrl+S)", e.SaveFile)
 	findBtn := newTipButton("", ftheme.SearchReplaceIcon(), "Find & replace (Ctrl+F)", e.ShowFind)
+	filesBtn := newTipButton("", ftheme.ListIcon(), "Files (Ctrl+B)", e.ToggleFiles)
 	themeBtn := newTipButton("", ftheme.ColorChromaticIcon(), "Toggle light/dark theme", e.ToggleTheme)
-	e.bindTips(newBtn, openBtn, saveBtn, findBtn, themeBtn)
+	e.bindTips(newBtn, openBtn, saveBtn, findBtn, filesBtn, themeBtn)
 
-	toolbar := container.NewHBox(newBtn, openBtn, saveBtn, findBtn, layout.NewSpacer(), themeBtn)
+	toolbar := container.NewHBox(newBtn, openBtn, saveBtn, findBtn, filesBtn, layout.NewSpacer(), themeBtn)
 
 	e.buildTabBar()
+	e.buildFiles()
 	top := container.NewVBox(toolbar, e.tabBar, e.findBar)
 	// The status line is the middle of the bar, so it gets the width the readout
 	// on the right does not need and truncates instead of running into it.
 	e.loadSlot = container.NewStack()
 	bottom := container.NewBorder(nil, nil, e.loadSlot, container.NewPadded(e.info), container.NewPadded(e.status))
-	main := container.NewBorder(top, bottom, nil, nil, e.code)
-	e.win.SetContent(container.NewStack(main, e.tipLayer))
+	e.mainPane = container.NewBorder(top, bottom, e.filesPanel, nil, e.code)
+	e.win.SetContent(container.NewStack(e.mainPane, e.tipLayer))
 	e.refreshTabs()
 	if c := e.win.Canvas(); c != nil {
 		c.AddShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyEscape}, func(fyne.Shortcut) { e.escape() })
@@ -451,7 +464,12 @@ func (e *Editor) buildMenus() {
 	e.autoCloseItem = fyne.NewMenuItem("Auto-close Brackets", e.ToggleAutoClose)
 	e.autoCloseItem.Checked = e.autoClose
 
+	e.filesItem = accel("Files", fyne.KeyB, fyne.KeyModifierControl, e.ToggleFiles)
+	e.filesItem.Checked = e.app.Preferences().BoolWithFallback(prefFiles, false)
+
 	view := fyne.NewMenu("View",
+		e.filesItem,
+		fyne.NewMenuItemSeparator(),
 		e.syntaxItem,
 		e.langItem,
 		fyne.NewMenuItem("Languages…", e.ShowLanguages),
@@ -573,8 +591,10 @@ func (e *Editor) updateTitle() {
 	}
 	e.lastTitle = title
 	e.win.SetTitle(title)
-	// The unsaved-changes dot in the tab bar follows the one in the title.
+	// The unsaved-changes dot in the tab bar and in the file tree follows the one
+	// in the title.
 	e.refreshChips()
+	e.refreshFiles()
 }
 
 // updateInfo refreshes the compact cursor/document readout in the status bar.
@@ -973,6 +993,10 @@ func (e *Editor) buildTabBar() {
 }
 
 func (e *Editor) syncTheme() {
+	if e.filesBG != nil {
+		e.filesBG.FillColor = ftheme.Color(ftheme.ColorNameInputBackground)
+		e.filesBG.Refresh()
+	}
 	for n, item := range e.themeItems {
 		item.Checked = n == e.themes.Current()
 	}

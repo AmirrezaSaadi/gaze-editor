@@ -789,6 +789,7 @@ func (e *Editor) refreshRecentMenu() {
 	if e.win.MainMenu() != nil {
 		e.win.MainMenu().Refresh()
 	}
+	e.refreshFiles() // the Recent section follows the recent list
 }
 
 // saveSession records the open buffers, the active one and its caret for the next
