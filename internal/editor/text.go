@@ -4,6 +4,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"golang.org/x/text/width"
 )
 
 // runeOffset converts a (row, col) cursor position — as used by widget.Entry,
@@ -72,6 +74,29 @@ func matchAt(text, q string, off int, matchCase bool) bool {
 		return got == q
 	}
 	return strings.EqualFold(got, q)
+}
+
+// runeCells is how many character cells r takes in a monospace grid.
+//
+// The editor measures a line in cells to place the caret, the selection and the
+// wrap points, and assumes one cell per character — which is true of the Latin
+// text a code editor usually sees but not of an input method's output. Chinese,
+// Japanese and Korean characters are twice as wide as a letter, so counting them
+// as one cell put the caret in the middle of a glyph and drew a selection over
+// the wrong half of the line; a combining mark takes no cell at all, so counting
+// it as one pushed everything after it a cell to the right.
+func runeCells(r rune) int {
+	switch {
+	case unicode.Is(unicode.Mn, r) || unicode.Is(unicode.Me, r):
+		return 0 // a mark that draws on the character before it
+	case unicode.Is(unicode.Cf, r): // zero-width space, joiners, BOM
+		return 0
+	}
+	switch width.LookupRune(r).Kind() {
+	case width.EastAsianWide, width.EastAsianFullwidth:
+		return 2
+	}
+	return 1
 }
 
 // findFrom returns the byte offset of the first match of q in text at or after
