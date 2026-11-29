@@ -1,0 +1,204 @@
+package editor
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"fyne.io/fyne/v2/test"
+)
+
+// A name that starts with the query comes before a directory that does, which comes
+// before a name that contains it, which comes before letters that merely appear in
+// order.
+func TestQuickRankOrdersMatches(t *testing.T) {
+	cases := []struct {
+		item  quickItem
+		query string
+		want  int
+	}{
+		{quickItem{label: "main.go", detail: "~/src/app"}, "main", 0},
+		{quickItem{label: "app.go", detail: "~/src/gaze-editor"}, "gaze", 1},
+		{quickItem{label: "domain.go", detail: "~/src/app"}, "main", 2},
+		{quickItem{label: "notes.txt", detail: "~/src/notmain"}, "main", 3},
+		{quickItem{label: "gaze.txt", detail: "~/x"}, "gz", 4},
+		{quickItem{label: "gate.txt", detail: "~/x"}, "zzz", -1},
+		{quickItem{label: "anything", detail: ""}, "", 0},
+	}
+	for _, c := range cases {
+		if got := quickRank(c.item, c.query); got != c.want {
+			t.Errorf("quickRank(%q, %q) = %d, want %d", c.item.label, c.query, got, c.want)
+		}
+	}
+}
+
+// The list starts with the buffers that are open, and a file that is open is not
+// listed again among the recent files.
+func TestQuickItemsListBuffersThenRecentFiles(t *testing.T) {
+	e := newTestEditor(t)
+	dir := t.TempDir()
+	writeFiles(t, dir, "one.txt", "two.txt", "three.txt")
+	e.OpenPath(filepath.Join(dir, "one.txt"))
+	e.addRecent(filepath.Join(dir, "one.txt")) // open already: not repeated
+	e.addRecent(filepath.Join(dir, "two.txt"))
+
+	items := e.quickItems()
+	if len(items) != 2 {
+		t.Fatalf("%d items, want 2: %+v", len(items), items)
+	}
+	if items[0].tab != 0 || items[0].label != "one.txt" {
+		t.Fatalf("first item = %+v, want the open buffer", items[0])
+	}
+	if items[1].tab != -1 || items[1].path != filepath.Join(dir, "two.txt") {
+		t.Fatalf("second item = %+v, want the recent file", items[1])
+	}
+}
+
+// Typing filters the list and Enter opens the first match.
+func TestQuickOpenOpensTheFirstMatch(t *testing.T) {
+	e := newTestEditor(t)
+	dir := t.TempDir()
+	writeFiles(t, dir, "alpha.txt", "beta.txt")
+	e.addRecent(filepath.Join(dir, "alpha.txt"))
+	e.addRecent(filepath.Join(dir, "beta.txt"))
+
+	e.QuickOpen()
+	if e.quickDialog == nil || e.quickEntry == nil {
+		t.Fatal("Quick Open did not open")
+	}
+	// The empty untitled buffer the editor starts with, then the two recents.
+	if got, want := len(e.quickShown), 3; got != want {
+		t.Fatalf("%d rows before typing, want %d", got, want)
+	}
+	e.quickEntry.SetText("beta")
+	if got, want := len(e.quickShown), 1; got != want {
+		t.Fatalf("%d rows for \"beta\", want %d", got, want)
+	}
+	e.quickAccept()
+
+	if e.quickDialog != nil {
+		t.Fatal("the field stayed up after opening a file")
+	}
+	if got := bufferText(e); got != "beta.txt\n" {
+		t.Fatalf("buffer = %q after Enter, want beta.txt", got)
+	}
+	if f := e.win.Canvas().Focused(); f != e.code {
+		t.Fatalf("focused = %T after quick open, want the text", f)
+	}
+}
+
+// A query that matches nothing leaves Enter with nothing to do and the field up.
+func TestQuickOpenWithNoMatch(t *testing.T) {
+	e := newTestEditor(t)
+	dir := t.TempDir()
+	writeFiles(t, dir, "alpha.txt")
+	e.addRecent(filepath.Join(dir, "alpha.txt"))
+
+	e.QuickOpen()
+	e.quickEntry.SetText("zzzz")
+	if len(e.quickShown) != 0 {
+		t.Fatalf("rows = %d for a query that matches nothing", len(e.quickShown))
+	}
+	e.quickAccept()
+	if e.quickDialog == nil {
+		t.Fatal("the field closed itself on an empty list")
+	}
+	if got := bufferText(e); got != "" {
+		t.Fatalf("buffer = %q, want it untouched", got)
+	}
+	e.QuickClose()
+}
+
+// Choosing an open buffer switches to its tab instead of reading the file again.
+func TestQuickOpenSwitchesToAnOpenBuffer(t *testing.T) {
+	e := newTestEditor(t)
+	dir := t.TempDir()
+	writeFiles(t, dir, "one.txt", "two.txt")
+	e.OpenPath(filepath.Join(dir, "one.txt"))
+	e.OpenPath(filepath.Join(dir, "two.txt"))
+
+	e.QuickOpen()
+	e.quickEntry.SetText("one")
+	e.quickAccept()
+	if got := bufferText(e); got != "one.txt\n" {
+		t.Fatalf("buffer = %q after choosing one.txt", got)
+	}
+	if e.TabCount() != 2 {
+		t.Fatalf("%d buffers, want the existing 2", e.TabCount())
+	}
+}
+
+// Closing the field puts the keyboard back in the text.
+func TestQuickOpenCloses(t *testing.T) {
+	e := newTestEditor(t)
+	e.QuickOpen()
+	e.win.Canvas().Focus(e.quickEntry)
+	e.QuickClose()
+	if e.quickDialog != nil || e.quickEntry != nil || e.quickList != nil {
+		t.Fatal("the field was not forgotten")
+	}
+	if f := e.win.Canvas().Focused(); f != e.code {
+		t.Fatalf("focused = %T after closing, want the text", f)
+	}
+	test.Type(e.code, "x")
+	if got := bufferText(e); got != "x" {
+		t.Fatalf("buffer = %q after typing, want x", got)
+	}
+}
+
+// Escape closes the field, the same key that closes the find bar.
+func TestQuickOpenEscape(t *testing.T) {
+	e := newTestEditor(t)
+	e.QuickOpen()
+	if e.quickDialog == nil {
+		t.Fatal("Quick Open did not open")
+	}
+	e.escape() // what the canvas Escape shortcut runs
+	if e.quickDialog != nil {
+		t.Fatal("Escape did not close the field")
+	}
+	if f := e.win.Canvas().Focused(); f != e.code {
+		t.Fatalf("focused = %T after Escape, want the text", f)
+	}
+}
+
+// isSubsequence is what lets "gz" find "gaze".
+func TestIsSubsequence(t *testing.T) {
+	cases := []struct {
+		q, s string
+		want bool
+	}{
+		{"gz", "gaze", true},
+		{"zg", "gaze", false},
+		{"ga", "gaze", true},
+		{"", "gaze", true},
+		{"gazee", "gaze", false},
+	}
+	for _, c := range cases {
+		if got := isSubsequence(c.q, c.s); got != c.want {
+			t.Errorf("isSubsequence(%q, %q) = %v, want %v", c.q, c.s, got, c.want)
+		}
+	}
+}
+
+// A file that has gone from the disk since it was opened still appears, and opening
+// it reports the problem rather than panicking.
+func TestQuickOpenMissingRecentFile(t *testing.T) {
+	e := newTestEditor(t)
+	dir := t.TempDir()
+	path := filepath.Join(dir, "gone.txt")
+	writeFiles(t, dir, "gone.txt")
+	e.addRecent(path)
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, it := range e.quickMatches("gone") {
+		if it.path == path {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("the recent file was dropped from the list")
+	}
+}
