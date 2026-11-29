@@ -107,10 +107,9 @@ func (c *tabChip) CreateRenderer() fyne.WidgetRenderer {
 		cross: canvas.NewText("×", color.White),
 	}
 	r.bg.CornerRadius = 4
-	r.bg.StrokeWidth = 1
-	r.label.TextSize = theme.Size(theme.SizeNameText) - 1
+	r.label.TextSize = theme.Size(theme.SizeNameText)
 	r.label.Alignment = fyne.TextAlignLeading
-	r.cross.TextSize = theme.Size(theme.SizeNameText) + 2
+	r.cross.TextSize = theme.Size(theme.SizeNameText)
 	r.cross.Alignment = fyne.TextAlignCenter
 	return r
 }
@@ -173,8 +172,8 @@ type chipRenderer struct {
 }
 
 func (r *chipRenderer) Layout(size fyne.Size) {
-	// The chip is a pill inside the space it is given: the row is as tall as the
-	// strip, and the bottom of the strip belongs to the scrollbar.
+	// The chip is a rounded fill inside the space it is given: the row is as tall as
+	// the strip, and the bottom of the strip belongs to the scrollbar.
 	height := tabChipHeight()
 	if height > size.Height {
 		height = size.Height
@@ -183,8 +182,14 @@ func (r *chipRenderer) Layout(size fyne.Size) {
 	r.bg.Move(fyne.NewPos(0, top))
 	r.bg.Resize(fyne.NewSize(size.Width, height))
 
-	lineH := theme.Size(theme.SizeNameText) + 2
-	textTop := (size.Height - lineH) / 2
+	// Text is centred on its own measured height rather than on a guessed line
+	// height: the name and the cross are separate objects, and measuring each is what
+	// puts them on the same baseline inside the chip.
+	centre := func(o *canvas.Text, x, w float32) {
+		m := o.MinSize()
+		o.Move(fyne.NewPos(x, (size.Height-m.Height)/2))
+		o.Resize(fyne.NewSize(w, m.Height))
+	}
 
 	crossX := size.Width - tabChipPad - tabChipClose
 	dotX := crossX - tabChipGap - tabDotSize
@@ -192,12 +197,10 @@ func (r *chipRenderer) Layout(size fyne.Size) {
 	if nameW < 0 {
 		nameW = 0
 	}
-	r.label.Move(fyne.NewPos(tabChipPad, textTop))
-	r.label.Resize(fyne.NewSize(nameW, lineH))
+	centre(r.label, tabChipPad, nameW)
+	centre(r.cross, crossX, tabChipClose)
 	r.dot.Resize(fyne.NewSize(tabDotSize, tabDotSize))
 	r.dot.Move(fyne.NewPos(dotX, (size.Height-tabDotSize)/2))
-	r.cross.Move(fyne.NewPos(crossX, textTop))
-	r.cross.Resize(fyne.NewSize(tabChipClose, lineH))
 }
 
 func (r *chipRenderer) MinSize() fyne.Size {
@@ -222,24 +225,24 @@ func (r *chipRenderer) Refresh() {
 	active, dirty := st.active, st.dirty
 	c.shown = st
 
-	// A chip is always drawn: without a body an inactive one was just a name and a
-	// cross floating on the toolbar. The active chip is the colour of the page it
-	// leads to, outlined in the accent, so it reads as the tab that is open rather
-	// than as a selected list row.
+	// Nothing but a soft fill, and only where it says something: the tab being
+	// edited, or the one under the pointer. An inactive chip is its name on the bar.
+	// The close cross is drawn for those two states too, so the bar reads as a row of
+	// names until it is used.
 	r.bg.FillColor = color.Transparent
-	r.bg.StrokeColor = th.Color(theme.ColorNameInputBorder, variant)
 	r.label.Color = dim
-	r.cross.Color = tint(dim, 0xB0)
+	r.cross.Hide()
 	switch {
 	case active:
-		r.bg.FillColor = th.Color(theme.ColorNameInputBackground, variant)
-		r.bg.StrokeColor = accent
+		r.bg.FillColor = th.Color(theme.ColorNameButton, variant)
 		r.label.Color = fg
-		r.cross.Color = fg
+		r.cross.Color = dim
+		r.cross.Show()
 	case c.hovered:
 		r.bg.FillColor = th.Color(theme.ColorNameHover, variant)
 		r.label.Color = fg
-		r.cross.Color = fg
+		r.cross.Color = dim
+		r.cross.Show()
 	}
 
 	r.label.Text = st.title
@@ -298,13 +301,18 @@ func (e *Editor) refreshTabs() {
 		// The chips follow the theme's text size, which the zoom changes.
 		e.tabStrip.SetMinSize(fyne.NewSize(120, tabStripHeight()))
 	}
+	// Showing the bar changes the height of the strip above the text, and a hidden
+	// object keeps whatever size it was last given: without laying the window out
+	// again the new bar is drawn at the old size, chips and all.
 	if len(e.tabs) > 1 {
 		e.tabBar.Show()
 	} else {
 		e.tabBar.Hide()
 	}
+	if e.mainPane != nil {
+		e.mainPane.Refresh()
+	}
 	e.revealTab()
-	e.refreshFiles() // the tree names the buffers that are open
 }
 
 // refreshChips repaints the chips whose dot or fill has changed, which is how the
@@ -358,12 +366,4 @@ func (e *Editor) revealTab() {
 	case x+width > off+view:
 		e.tabStrip.ScrollToOffset(fyne.NewPos(x+width-view, 0))
 	}
-}
-
-// tint returns c with its alpha set to a, for the half-lit colours a chip uses for
-// its cross and its border.
-func tint(c color.Color, a uint8) color.NRGBA {
-	n := color.NRGBAModel.Convert(c).(color.NRGBA)
-	n.A = a
-	return n
 }

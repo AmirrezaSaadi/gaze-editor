@@ -221,6 +221,9 @@ func (m *matcher) replaceAll(text, repl string) (string, int) {
 // ShowFind reveals the find & replace bar and focuses the find field.
 func (e *Editor) ShowFind() {
 	e.findBar.Show()
+	if e.mainPane != nil {
+		e.mainPane.Refresh() // a shown bar takes room from the text
+	}
 	e.refreshMarks()
 	e.histIndex = -1
 	e.win.Canvas().Focus(e.findEntry)
@@ -230,6 +233,9 @@ func (e *Editor) ShowFind() {
 // HideFind hides the find & replace bar and returns focus to the editor.
 func (e *Editor) HideFind() {
 	e.findBar.Hide()
+	if e.mainPane != nil {
+		e.mainPane.Refresh() // and gives it back
+	}
 	e.clearMarks()
 	e.win.Canvas().Focus(e.focusTarget())
 }
