@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"fyne.io/fyne/v2"
@@ -278,17 +279,27 @@ func (v *codeView) wrapCells() int {
 	return 1
 }
 
-// cellsOf is the display width of a document line, with tabs expanded.
+// cellsOf is the display width of a document line, with tabs expanded and wide
+// characters counted twice.
 func (v *codeView) cellsOf(row int) int {
 	cells := 0
 	for _, r := range v.doc.LineText(row) {
-		if r == '\t' {
-			cells += v.ed.indentWidth - cells%v.ed.indentWidth
-		} else {
-			cells++
-		}
+		cells += v.cellWidth(r, cells)
 	}
 	return cells
+}
+
+// cellWidth is how many cells r takes when it starts at cell at: a tab runs to the
+// next tab stop, a wide character (CJK) covers two cells and a combining mark none.
+func (v *codeView) cellWidth(r rune, at int) int {
+	if r == '\t' {
+		indent := v.ed.indentWidth
+		if indent < 1 {
+			indent = 1
+		}
+		return indent - at%indent
+	}
+	return runeCells(r)
 }
 
 // wrapScan walks a line and reports the cell each visual row starts at, breaking
@@ -327,7 +338,7 @@ func scanCellsIndent(line string, maxW, indentWidth int, sink func(cell int)) in
 	count := 1
 	cell, rowStart, lastSpace := 0, 0, -1
 	for _, r := range line {
-		w := 1
+		w := runeCells(r)
 		if r == '\t' {
 			w = indentWidth - cell%indentWidth
 		}
@@ -1031,8 +1042,17 @@ func (v *codeView) wordEdge(dir int, extend bool) {
 	col := p.col
 
 	isWord := func(r rune) bool {
-		return r == '_' || ('0' <= r && r <= '9') || ('a' <= r && r <= 'z') ||
-			('A' <= r && r <= 'Z') || r > 127
+		switch {
+		case r == '_', '0' <= r && r <= '9', 'a' <= r && r <= 'z', 'A' <= r && r <= 'Z':
+			return true
+		case r < 127:
+			return false
+		}
+		// Above ASCII a letter or a digit is part of a word, but not the marks that
+		// come with it and not the punctuation an input method produces: 。、，and the
+		// ideographic space separate Japanese words just as a space separates English
+		// ones.
+		return unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.Is(unicode.Mn, r)
 	}
 
 	if dir > 0 {
@@ -1142,11 +1162,7 @@ func (v *codeView) cellOf(p pos) int {
 		if n >= p.col {
 			break
 		}
-		if r == '\t' {
-			cells += v.ed.indentWidth - cells%v.ed.indentWidth
-		} else {
-			cells++
-		}
+		cells += v.cellWidth(r, cells)
 		n++
 	}
 	return cells
@@ -1157,11 +1173,8 @@ func (v *codeView) colAtCell(row, cell int) int {
 	line := v.doc.LineText(row)
 	cells, col := 0, 0
 	for _, r := range line {
-		w := 1
-		if r == '\t' {
-			w = v.ed.indentWidth - cells%v.ed.indentWidth
-		}
-		if cells+w > cell {
+		w := v.cellWidth(r, cells)
+		if w > 0 && cells+w > cell {
 			// Inside or before this character: snap to the nearer boundary.
 			if float32(cell-cells) > float32(w)*clickSlop {
 				col++
@@ -1232,7 +1245,7 @@ func (v *codeView) rowSegments(row, fromCell, maxCells int) ([]rowSegment, int) 
 			cls = sl.spans[si].class
 		}
 		ri++
-		w := 1
+		w := runeCells(r)
 		if r == '\t' {
 			w = indent - cells%indent
 		}
@@ -1399,6 +1412,12 @@ func (v *codeView) overBar(x float32) bool {
 func (v *codeView) TypedRune(r rune) {
 	if v.doc == nil || v.ctrl || v.alt {
 		return
+	}
+	if r == '\r' {
+		r = '\n' // a newline, whatever the keyboard or harness calls it
+	}
+	if r == 0x7f || (r < 0x20 && r != '\t' && r != '\n') {
+		return // a control code is not text: a NUL would make the file binary
 	}
 	if v.autoClose(r) {
 		return
