@@ -1017,6 +1017,9 @@ func (e *Editor) syncTheme() {
 		menu.Refresh()
 	}
 	e.refreshMetrics()
+	if e.code != nil {
+		e.code.Refresh() // the syntax palette is chosen from the theme, not the size
+	}
 	e.refreshTabs()
 	e.updateInfo()
 	e.setStatus("theme: " + e.themes.Current())
@@ -1041,6 +1044,16 @@ func (e *Editor) CurrentFile() string { return e.currentFile }
 
 // IsDirty reports whether the buffer holds unsaved changes.
 func (e *Editor) IsDirty() bool { return e.dirty }
+
+// variantOf is the light or dark variant of the theme in use, for the drawing that has
+// to branch on it. It asks the theme manager rather than the app settings, which
+// report the operating system's preference and can disagree with the theme Gaze chose.
+func variantOf(e *Editor) fyne.ThemeVariant {
+	if e == nil || e.themes == nil {
+		return fyne.CurrentApp().Settings().ThemeVariant()
+	}
+	return e.themes.Variant()
+}
 
 // ThemeName reports the active theme name.
 func (e *Editor) ThemeName() string { return e.themes.Current() }

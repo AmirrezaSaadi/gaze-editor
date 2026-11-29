@@ -78,7 +78,7 @@ func (e *Editor) buildTipLayer() {
 	e.tipBG = canvas.NewRectangle(ftheme.OverlayBackgroundColor())
 	e.tipBG.CornerRadius = ftheme.InputRadiusSize()
 	th := e.app.Settings().Theme()
-	v := e.app.Settings().ThemeVariant()
+	v := variantOf(e)
 	e.tipBG.StrokeColor = th.Color(ftheme.ColorNameSeparator, v)
 	e.tipBG.StrokeWidth = 1
 
@@ -101,7 +101,7 @@ func (e *Editor) showTip(text string, at fyne.Position) {
 	}
 
 	th := e.app.Settings().Theme()
-	v := e.app.Settings().ThemeVariant()
+	v := variantOf(e)
 	pad := th.Size(ftheme.SizeNameInnerPadding)
 	if e.tipBG.StrokeWidth != 1 {
 		e.tipBG.StrokeWidth = 1

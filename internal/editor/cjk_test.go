@@ -218,3 +218,18 @@ func nearly(a, b float32) bool {
 	d := a - b
 	return d < 0.01 && d > -0.01
 }
+
+// The syntax palette follows the theme Gaze chose, not the operating system's
+// preference: Settings().ThemeVariant() reports the system, so a light theme on a
+// dark-mode desktop used to draw pale text on a pale page.
+func TestPaletteFollowsTheTheme(t *testing.T) {
+	e := newTestEditor(t)
+	e.SetTheme("light")
+	if got := e.code.palette[stylePlain]; got.R > 0x80 {
+		t.Fatalf("plain text in the light theme = %v, want a dark colour", got)
+	}
+	e.SetTheme("dark")
+	if got := e.code.palette[stylePlain]; got.R < 0x80 {
+		t.Fatalf("plain text in the dark theme = %v, want a light colour", got)
+	}
+}

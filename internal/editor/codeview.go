@@ -137,7 +137,7 @@ type codeView struct {
 
 func newCodeView(ed *Editor) *codeView {
 	v := &codeView{ed: ed}
-	v.palette = syntaxPalette(fyne.CurrentApp().Settings().ThemeVariant())
+	v.palette = syntaxPalette(variantOf(v.ed))
 	v.bg = canvas.NewRectangle(theme.Color(theme.ColorNameInputBackground))
 	v.caretRect = canvas.NewRectangle(theme.Color(theme.ColorNamePrimary))
 	for i := range v.brushes {
@@ -1701,7 +1701,7 @@ func (r *codeRenderer) MinSize() fyne.Size { return r.v.MinSize() }
 // Refresh re-reads the theme colours and redraws.
 func (r *codeRenderer) Refresh() {
 	th := r.v.Theme()
-	variant := r.v.ed.app.Settings().ThemeVariant()
+	variant := variantOf(r.v.ed)
 	v := r.v
 	v.bg.FillColor = th.Color(theme.ColorNameInputBackground, variant)
 	v.caretRect.FillColor = th.Color(theme.ColorNamePrimary, variant)
@@ -1749,7 +1749,7 @@ func (r *codeRenderer) Destroy() {}
 func (r *codeRenderer) ensure(lines int) {
 	v := r.v
 	th := v.Theme()
-	variant := v.ed.app.Settings().ThemeVariant()
+	variant := variantOf(v.ed)
 
 	for len(v.segs) < lines {
 		v.segs = append(v.segs, nil)

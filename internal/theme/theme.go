@@ -103,6 +103,18 @@ func (m *Manager) apply() {
 // Current reports the active theme name.
 func (m *Manager) Current() string { return m.name }
 
+// Variant is the light or dark variant of the theme in use. It is not what
+// Settings().ThemeVariant() reports: that is the operating system's preference, while
+// Gaze hands Fyne a whole light or dark theme, so the two disagree whenever the user
+// picks the theme the system did not. Anything that has to branch on light-versus-dark
+// — the syntax palette does — has to ask this instead.
+func (m *Manager) Variant() fyne.ThemeVariant {
+	if m.name == NameLight {
+		return ftheme.VariantLight
+	}
+	return ftheme.VariantDark
+}
+
 // Zoom reports the active font zoom factor.
 func (m *Manager) Zoom() float32 { return m.zoom }
 
