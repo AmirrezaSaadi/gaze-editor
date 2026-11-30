@@ -2,10 +2,12 @@ package editor
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
+	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/test"
 )
 
@@ -74,5 +76,52 @@ func TestTabChipTextIsCentred(t *testing.T) {
 					name, c.labelText(), middle, d, c.Size().Height)
 			}
 		}
+	}
+}
+
+// The tab bar is the chips and nothing else: the toolbar already has a new-file
+// button, and a second one beside the tabs only crowded them.
+func TestTabBarIsOnlyTheChips(t *testing.T) {
+	e := newTestEditor(t)
+	dir := t.TempDir()
+	writeFiles(t, dir, "a.txt", "b.txt")
+	e.OpenPath(filepath.Join(dir, "a.txt"))
+	e.OpenPath(filepath.Join(dir, "b.txt"))
+	e.win.Resize(fyne.NewSize(700, 400))
+	e.win.Content().Resize(fyne.NewSize(700, 400))
+
+	if got, want := e.tabStrip.Size().Width, e.tabBar.Size().Width; got != want {
+		t.Fatalf("the chips have %v of a %v wide bar: something else is in the row", got, want)
+	}
+	if got, want := e.tabBar.MinSize().Height, tabStripHeight(); got != want {
+		t.Fatalf("the bar is %v tall, want %v", got, want)
+	}
+}
+
+// A chip shortens a long name to keep the bar readable, so hovering it says the whole
+// thing, and where the file lives.
+func TestTabChipTipNamesTheBuffer(t *testing.T) {
+	e := newTestEditor(t)
+	dir := t.TempDir()
+	const long = "a_rather_long_file_name_here.go"
+	writeFiles(t, dir, long)
+	e.OpenPath(filepath.Join(dir, long))
+
+	chip := e.tabBox.Objects[0].(*tabChip)
+	ev := &desktop.MouseEvent{}
+	ev.AbsolutePosition = fyne.NewPos(30, 20)
+	chip.MouseIn(ev)
+	if !e.tipLayer.Visible() {
+		t.Fatal("hovering a chip showed nothing")
+	}
+	if got := e.tipText.Text; !strings.Contains(got, long) {
+		t.Fatalf("tip = %q, want the whole name", got)
+	}
+	if got := e.tipText.Text; !strings.Contains(got, dir) {
+		t.Fatalf("tip = %q, want the folder it lives in", got)
+	}
+	chip.MouseOut()
+	if e.tipLayer.Visible() {
+		t.Fatal("the tip stayed after the pointer left the chip")
 	}
 }

@@ -2,6 +2,7 @@ package editor
 
 import (
 	"image/color"
+	"path/filepath"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
@@ -126,9 +127,23 @@ func (c *tabChip) Tapped(ev *fyne.PointEvent) {
 }
 
 // MouseIn, MouseMoved and MouseOut light the chip under the pointer.
-func (c *tabChip) MouseIn(*desktop.MouseEvent)    { c.setHover(true) }
+// MouseIn lights the chip and names the buffer in full: a chip shortens a long name
+// to keep the bar readable, so the tooltip is where the whole of it is.
+func (c *tabChip) MouseIn(ev *desktop.MouseEvent) {
+	c.setHover(true)
+	if c.ed != nil {
+		c.ed.showTip(c.ed.tabTip(c.index), ev.AbsolutePosition)
+	}
+}
+
 func (c *tabChip) MouseMoved(*desktop.MouseEvent) {}
-func (c *tabChip) MouseOut()                      { c.setHover(false) }
+
+func (c *tabChip) MouseOut() {
+	c.setHover(false)
+	if c.ed != nil {
+		c.ed.hideTip()
+	}
+}
 
 // Cursor is the pointing hand, because a chip is something you click.
 func (c *tabChip) Cursor() desktop.Cursor { return desktop.PointerCursor }
@@ -275,6 +290,19 @@ func shorten(s string, n int) string {
 		return string(runes[:n])
 	}
 	return string(runes[:n-1]) + "…"
+}
+
+// tabTip is what hovering a chip says: the buffer's whole name, and where it lives
+// when it has a file, which the chip itself is too narrow to show.
+func (e *Editor) tabTip(i int) string {
+	if i < 0 || i >= len(e.tabs) {
+		return ""
+	}
+	t := e.tabs[i]
+	if t.path == "" {
+		return t.title()
+	}
+	return t.title() + "  ·  " + homePath(filepath.Dir(t.path))
 }
 
 // tabTitle is what the tab bar calls the buffer at index i.
