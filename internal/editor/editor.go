@@ -93,6 +93,8 @@ type Editor struct {
 	filesTree  *widget.Tree
 	filesTitle *widget.Label
 	filesBG    *canvas.Rectangle
+	filesBody  *fyne.Container
+	filesEmpty fyne.CanvasObject
 	filesItem  *fyne.MenuItem
 	filesRoot  string
 	dirCache   map[string][]filesEntry
@@ -1016,16 +1018,12 @@ func (e *Editor) refreshMetrics() {
 // there are more of them than fit, and the button on the right opens another.
 func (e *Editor) buildTabBar() {
 	e.tabBox = container.NewHBox()
-	newBtn := newTipButton("", ftheme.ContentAddIcon(), "New file (Ctrl+N)", e.NewFile)
-	newBtn.Importance = widget.LowImportance
-	e.bindTips(newBtn)
-	// A tall enough scroller that one line of chips shows without a vertical bar.
+	// A tall enough scroller that one line of chips shows without a vertical bar. The
+	// bar is the chips and nothing else: the toolbar already has a new-file button,
+	// and a second one next to the tabs only crowded them.
 	e.tabStrip = container.NewHScroll(e.tabBox)
 	e.tabStrip.SetMinSize(fyne.NewSize(120, tabStripHeight()))
-	// The button is a chip-sized square beside the chips rather than a full-height
-	// box: a grid wrap fixes its cell and a centre keeps it in the middle of the bar.
-	add := container.NewGridWrap(fyne.NewSize(tabChipHeight(), tabChipHeight()), newBtn)
-	e.tabBar = newTabBarWidget(e, container.NewBorder(nil, nil, nil, container.NewCenter(add), e.tabStrip))
+	e.tabBar = newTabBarWidget(e, e.tabStrip)
 	e.tabBar.Hide()
 }
 

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/test"
 )
 
@@ -217,4 +218,98 @@ func TestFilesSidebarRestoresShown(t *testing.T) {
 	if !second.FilesVisible() {
 		t.Fatal("the sidebar was not restored")
 	}
+}
+
+// With no folder chosen the panel says so instead of guessing at one: the tree is
+// hidden, the notice with its button is up, and nothing is listed.
+func TestFilesSidebarWithNoFolder(t *testing.T) {
+	e := newTestEditor(t)
+	if got := e.FilesRoot(); got != "" {
+		t.Fatalf("a fresh editor chose the folder %q on its own", got)
+	}
+	e.SetFiles(true)
+	if got := len(e.filesChildren("")); got != 0 {
+		t.Fatalf("%d entries with no folder chosen", got)
+	}
+	if !e.filesEmpty.Visible() {
+		t.Fatal("the open-a-folder notice is not showing")
+	}
+	if e.filesTree.Visible() {
+		t.Fatal("the tree is showing with no folder chosen")
+	}
+	if got := e.filesTitle.Text; got != "Files" {
+		t.Fatalf("header = %q with no folder chosen", got)
+	}
+}
+
+// OpenFolder is what `gaze dir/` asks for: the folder in the sidebar, no buffer read.
+func TestOpenFolderShowsTheSidebar(t *testing.T) {
+	e := newTestEditor(t)
+	dir := t.TempDir()
+	writeFiles(t, dir, "one.txt")
+
+	e.OpenFolder(dir)
+	if !e.FilesVisible() {
+		t.Fatal("the sidebar did not open")
+	}
+	if got := e.FilesRoot(); got != dir {
+		t.Fatalf("root = %q, want %q", got, dir)
+	}
+	if e.TabCount() != 1 || e.tabs[0].path != "" || bufferText(e) != "" {
+		t.Fatalf("a buffer was opened: %d tabs, first %q", e.TabCount(), e.tabs[0].path)
+	}
+	if e.filesEmpty.Visible() || !e.filesTree.Visible() {
+		t.Fatal("the tree is not showing its folder")
+	}
+}
+
+// The sidebar's edge is dragged to resize it, within reason, and the width is
+// remembered.
+func TestFilesPanelResizes(t *testing.T) {
+	e := newTestEditor(t)
+	e.win.Resize(fyne.NewSize(900, 650))
+	e.win.Content().Resize(fyne.NewSize(900, 650))
+	e.SetFiles(true)
+	start := e.filesPanel.width
+	codeWidth := e.code.Size().Width
+
+	e.filesPanel.grip.Dragged(dragBy(60))
+	if got := e.filesPanel.width; got != start+60 {
+		t.Fatalf("width = %v after dragging 60px, want %v", got, start+60)
+	}
+	if got := e.code.Size().Width; got >= codeWidth {
+		t.Fatalf("the text is %v wide after the sidebar grew from %v, want less", got, codeWidth)
+	}
+	if got := e.filesPanel.MinSize().Width; got != start+60 {
+		t.Fatalf("the panel asks the layout for %v, want %v", got, start+60)
+	}
+	if got := float32(e.app.Preferences().Float(prefFilesWidth)); got != start+60 {
+		t.Fatalf("the width was not remembered: %v", got)
+	}
+
+	// Dragged far enough the other way it stops at the minimum rather than vanishing.
+	e.filesPanel.grip.Dragged(dragBy(-2000))
+	if got := e.filesPanel.width; got != filesMinWidth {
+		t.Fatalf("width = %v after dragging far left, want the minimum %v", got, filesMinWidth)
+	}
+	e.filesPanel.grip.Dragged(dragBy(5000))
+	if got := e.filesPanel.width; got != filesMaxWidth {
+		t.Fatalf("width = %v after dragging far right, want the maximum %v", got, filesMaxWidth)
+	}
+}
+
+// The grip is the resize handle: the pointer over it is the horizontal-resize cursor.
+func TestFilesGripCursor(t *testing.T) {
+	e := newTestEditor(t)
+	e.SetFiles(true)
+	if got := e.filesPanel.grip.Cursor(); got != desktop.HResizeCursor {
+		t.Fatalf("cursor over the edge = %v, want a resize cursor", got)
+	}
+}
+
+// dragBy builds the drag event a pointer moving dx pixels sideways sends.
+func dragBy(dx float32) *fyne.DragEvent {
+	ev := &fyne.DragEvent{}
+	ev.Dragged = fyne.NewDelta(dx, 0)
+	return ev
 }

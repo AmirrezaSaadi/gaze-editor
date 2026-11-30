@@ -10,6 +10,7 @@ import (
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 )
@@ -20,13 +21,19 @@ import (
 // hidden until it is asked for: the window's text is what it is for.
 
 const (
-	// prefFiles remembers whether the tree is shown, and prefFilesRoot the folder it
-	// shows.
-	prefFiles     = "showFiles"
-	prefFilesRoot = "filesRoot"
-	// filesPanelWidth is the width the tree asks the layout for. It is fixed so the
-	// text does not shift sideways as the names in the tree change length.
+	// prefFiles remembers whether the tree is shown, prefFilesRoot the folder it shows
+	// and prefFilesWidth how wide the user left it.
+	prefFiles      = "showFiles"
+	prefFilesRoot  = "filesRoot"
+	prefFilesWidth = "filesWidth"
+	// filesPanelWidth is the width the tree starts at; the edge beside it is dragged to
+	// any width between filesMinWidth and filesMaxWidth, and the width is remembered.
 	filesPanelWidth = 200
+	filesMinWidth   = 140
+	filesMaxWidth   = 480
+	// filesGripWidth is how wide the strip the pointer grabs to resize the panel is.
+	// The hairline it draws is one pixel of it.
+	filesGripWidth = 6
 	// filesPanelMinHeight keeps the tree's share of a small window sensible.
 	filesPanelMinHeight = 120
 	// filesMaxEntries caps what one directory contributes: a folder with a hundred
@@ -47,59 +54,152 @@ type filesEntry struct {
 	dir  bool
 }
 
-// filesPanel is the sidebar itself: a widget that fixes its own width, so the text
-// beside it keeps a stable share of the window whatever the names in the tree are. Its
-// right-hand edge carries a one-pixel rule, because Fyne's separator only draws
-// horizontally and the sidebar needs an edge the text does not share.
+// filesPanel is the sidebar itself: the tree, its header and the strip at its edge
+// that the pointer drags to make it wider or narrower. The width it reports as its
+// minimum is the width the window's layout gives it, so dragging is a matter of
+// changing that number and laying the window out again.
 type filesPanel struct {
 	widget.BaseWidget
 
+	ed    *Editor
 	inner fyne.CanvasObject
+	grip  *filesGrip
+	width float32
 }
 
-func newFilesPanel(inner fyne.CanvasObject) *filesPanel {
-	p := &filesPanel{inner: inner}
+func newFilesPanel(ed *Editor, inner fyne.CanvasObject) *filesPanel {
+	p := &filesPanel{ed: ed, inner: inner, width: filesPanelWidth}
+	p.grip = newFilesGrip(p)
 	p.ExtendBaseWidget(p)
 	return p
 }
 
 func (p *filesPanel) CreateRenderer() fyne.WidgetRenderer {
-	rule := canvas.NewRectangle(theme.Color(theme.ColorNameSeparator))
 	return &filesPanelRenderer{
 		panel:   p,
-		rule:    rule,
-		objects: []fyne.CanvasObject{p.inner, rule},
+		objects: []fyne.CanvasObject{p.inner, p.grip},
 	}
 }
 
 type filesPanelRenderer struct {
 	panel   *filesPanel
-	rule    *canvas.Rectangle
 	objects []fyne.CanvasObject
 }
 
 func (r *filesPanelRenderer) Layout(size fyne.Size) {
-	r.panel.inner.Resize(fyne.NewSize(size.Width-1, size.Height))
-	r.rule.Move(fyne.NewPos(size.Width-1, 0))
-	r.rule.Resize(fyne.NewSize(1, size.Height))
+	r.panel.inner.Resize(fyne.NewSize(size.Width-filesGripWidth, size.Height))
+	r.panel.grip.Move(fyne.NewPos(size.Width-filesGripWidth, 0))
+	r.panel.grip.Resize(fyne.NewSize(filesGripWidth, size.Height))
 }
 
 func (r *filesPanelRenderer) MinSize() fyne.Size {
-	return fyne.NewSize(filesPanelWidth, filesPanelMinHeight)
+	return fyne.NewSize(r.panel.width, filesPanelMinHeight)
 }
 
-func (r *filesPanelRenderer) Refresh() {
-	r.rule.FillColor = theme.Color(theme.ColorNameSeparator)
-	r.rule.Refresh()
-}
+func (r *filesPanelRenderer) Refresh() {}
 
 func (r *filesPanelRenderer) Objects() []fyne.CanvasObject { return r.objects }
 
 func (r *filesPanelRenderer) Destroy() {}
 
-// MinSize is the fixed width the layout gives the sidebar.
+// MinSize is the width the window's layout gives the sidebar: the one the user left
+// it at, or the default.
 func (p *filesPanel) MinSize() fyne.Size {
-	return fyne.NewSize(filesPanelWidth, filesPanelMinHeight)
+	return fyne.NewSize(p.width, filesPanelMinHeight)
+}
+
+// setWidth sets the sidebar's width, remembering it, and lays the window out again so
+// the text takes (or gives back) the difference.
+func (p *filesPanel) setWidth(w float32) {
+	if w < filesMinWidth {
+		w = filesMinWidth
+	}
+	if w > filesMaxWidth {
+		w = filesMaxWidth
+	}
+	if w == p.width {
+		return
+	}
+	p.width = w
+	if p.ed != nil {
+		p.ed.app.Preferences().SetFloat(prefFilesWidth, float64(w))
+		if p.ed.mainPane != nil {
+			p.ed.mainPane.Refresh()
+		}
+	}
+}
+
+// filesGrip is the strip along the sidebar's edge: it draws the hairline between the
+// tree and the text and it is what the pointer grabs to resize the panel.
+type filesGrip struct {
+	widget.BaseWidget
+
+	panel    *filesPanel
+	line     *canvas.Rectangle
+	hovering bool
+	dragging bool
+}
+
+func newFilesGrip(p *filesPanel) *filesGrip {
+	g := &filesGrip{panel: p}
+	g.ExtendBaseWidget(g)
+	return g
+}
+
+func (g *filesGrip) CreateRenderer() fyne.WidgetRenderer {
+	line := canvas.NewRectangle(theme.Color(theme.ColorNameSeparator))
+	return &filesGripRenderer{grip: g, line: line, objects: []fyne.CanvasObject{line}}
+}
+
+// filesGripRenderer draws the hairline on the left of the grab strip, so the band
+// the pointer grabs is wider than the line the eye sees.
+type filesGripRenderer struct {
+	grip    *filesGrip
+	line    *canvas.Rectangle
+	objects []fyne.CanvasObject
+}
+
+func (r *filesGripRenderer) Layout(fyne.Size) {}
+
+func (r *filesGripRenderer) MinSize() fyne.Size { return fyne.NewSize(1, filesPanelMinHeight) }
+
+func (r *filesGripRenderer) Refresh() {
+	r.line.FillColor = theme.Color(theme.ColorNameSeparator)
+	r.line.Refresh()
+}
+
+func (r *filesGripRenderer) Objects() []fyne.CanvasObject { return r.objects }
+
+func (r *filesGripRenderer) Destroy() {}
+
+func (g *filesGrip) Cursor() desktop.Cursor { return desktop.HResizeCursor }
+
+func (g *filesGrip) MouseIn(*desktop.MouseEvent) { g.hovering = true }
+
+func (g *filesGrip) MouseOut() { g.hovering = false }
+
+func (g *filesGrip) MouseDown(*desktop.MouseEvent) { g.dragging = true }
+
+func (g *filesGrip) Dragged(ev *fyne.DragEvent) {
+	if g.panel != nil {
+		// The delta is what the pointer moved, which does not depend on where the
+		// panel's edge happens to be while it is being dragged.
+		g.panel.setWidth(g.panel.width + ev.Dragged.DX)
+	}
+}
+
+func (g *filesGrip) DragEnd() { g.dragging = false }
+
+// widthPref is the width the user last left the sidebar at.
+func (e *Editor) filesWidthPref() float32 {
+	w := float32(e.app.Preferences().FloatWithFallback(prefFilesWidth, filesPanelWidth))
+	if w < filesMinWidth {
+		return filesMinWidth
+	}
+	if w > filesMaxWidth {
+		return filesMaxWidth
+	}
+	return w
 }
 
 // buildFiles creates the sidebar: the tree, its header and the backdrop. It is
@@ -118,36 +218,37 @@ func (e *Editor) buildFiles() {
 	e.filesTitle = widget.NewLabel("")
 	e.filesTitle.TextStyle = fyne.TextStyle{Monospace: true}
 	e.filesTitle.Truncation = fyne.TextTruncateEllipsis
-	head := container.NewBorder(nil, nil,
-		container.NewPadded(e.filesTitle), container.NewHBox(pick, reload))
+	// The name goes in the middle of the header, not in a side slot: a label that
+	// ellipsises reports the width of its ellipsis as its minimum, so a side slot gives
+	// it room for nothing but "...".
+	head := container.NewBorder(nil, nil, nil,
+		container.NewHBox(pick, reload), container.NewPadded(e.filesTitle))
 
 	e.filesBG = canvas.NewRectangle(theme.Color(theme.ColorNameInputBackground))
 	body := container.NewBorder(head, nil, nil, nil, e.filesTree)
-	e.filesPanel = newFilesPanel(container.NewStack(e.filesBG, body))
+
+	// With no folder chosen the panel says so and offers the button, the way an editor
+	// with no project open does, rather than guessing at a directory.
+	e.filesEmpty = container.NewCenter(widget.NewButton("Open Folder...", e.chooseFilesRoot))
+	e.filesBody = container.NewStack(body, e.filesEmpty)
+
+	e.filesPanel = newFilesPanel(e, container.NewStack(e.filesBG, e.filesBody))
+	e.filesPanel.width = e.filesWidthPref()
 	e.setFilesRoot(e.filesRootDir(), false)
 	if !e.app.Preferences().BoolWithFallback(prefFiles, false) {
 		e.filesPanel.Hide()
 	}
 }
 
-// filesRootDir is the folder the tree starts in: the one last shown, else the
-// directory of the file being edited, else the working directory.
+// filesRootDir is the folder the tree starts in: the one that was last shown, or
+// none. Nothing is guessed on the user's behalf.
 func (e *Editor) filesRootDir() string {
 	if dir := e.app.Preferences().String(prefFilesRoot); dir != "" {
 		if st, err := os.Stat(dir); err == nil && st.IsDir() {
 			return dir
 		}
 	}
-	if e.currentFile != "" {
-		return filepath.Dir(e.currentFile)
-	}
-	if home, err := os.UserHomeDir(); err == nil {
-		return home
-	}
-	if wd, err := os.Getwd(); err == nil {
-		return wd
-	}
-	return string(filepath.Separator)
+	return ""
 }
 
 // FilesRoot reports the folder the tree shows.
@@ -159,11 +260,10 @@ func (e *Editor) SetFilesRoot(dir string) { e.setFilesRoot(dir, true) }
 // setFilesRoot changes the folder the tree shows. With remember set the choice is
 // persisted, and the branches that were open belong to the old folder, so they go.
 func (e *Editor) setFilesRoot(dir string, remember bool) {
-	if dir == "" {
-		return
-	}
-	if abs, err := filepath.Abs(dir); err == nil {
-		dir = abs
+	if dir != "" {
+		if abs, err := filepath.Abs(dir); err == nil {
+			dir = abs
+		}
 	}
 	e.filesRoot = dir
 	e.dirCache = map[string][]filesEntry{}
@@ -173,9 +273,37 @@ func (e *Editor) setFilesRoot(dir string, remember bool) {
 			e.filesTree.CloseAllBranches()
 			e.filesTree.Refresh()
 		}
-		e.setStatus("folder: " + homePath(dir))
+		if dir != "" {
+			e.setStatus("folder: " + homePath(dir))
+		}
 	}
 	e.updateFilesTitle()
+	e.updateFilesEmpty()
+}
+
+// updateFilesEmpty shows the "open a folder" notice, or the tree.
+func (e *Editor) updateFilesEmpty() {
+	if e.filesEmpty == nil || e.filesBody == nil {
+		return
+	}
+	if e.filesRoot == "" {
+		if e.filesTree != nil {
+			e.filesTree.Hide()
+		}
+		e.filesEmpty.Show()
+		return
+	}
+	e.filesEmpty.Hide()
+	if e.filesTree != nil {
+		e.filesTree.Show()
+	}
+}
+
+// OpenFolder shows dir in the files sidebar without opening a buffer: it is what the
+// command line's `gaze dir/` asks for.
+func (e *Editor) OpenFolder(dir string) {
+	e.SetFilesRoot(dir)
+	e.SetFiles(true)
 }
 
 // chooseFilesRoot asks for a folder and shows it.
@@ -184,9 +312,7 @@ func (e *Editor) chooseFilesRoot() {
 		if err != nil || uri == nil {
 			return
 		}
-		e.SetFilesRoot(uri.Path())
-		e.filesPanel.Show()
-		e.SetFiles(true)
+		e.OpenFolder(uri.Path())
 		e.refreshFiles()
 	}, e.win)
 	d.Show()
@@ -196,6 +322,10 @@ func (e *Editor) chooseFilesRoot() {
 // in a narrow bar and what the user calls it; a bare root keeps its slash.
 func (e *Editor) updateFilesTitle() {
 	if e.filesTitle == nil {
+		return
+	}
+	if e.filesRoot == "" {
+		e.filesTitle.SetText("Files")
 		return
 	}
 	name := filepath.Base(e.filesRoot)
