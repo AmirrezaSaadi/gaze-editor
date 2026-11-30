@@ -11,6 +11,43 @@ Releases are published on the
 
 Nothing yet.
 
+## [1.16.0] - 2026-12-01
+
+The sidebar resizes, folder arguments, and a tab bar with nothing extra in it.
+
+### Added
+
+- **The files sidebar is resizable.** The hairline at its edge is a grab strip: drag
+  it and the panel follows, between 140 and 480 px, with the resize cursor while the
+  pointer is on it. The width is remembered.
+- **Hovering a tab names the buffer in full**, and the folder it lives in. A chip
+  shortens a long name to keep the bar readable, so the tooltip is where the whole of
+  it is.
+- **`gaze <folder>`** shows the folder in the files sidebar and opens no buffer, the
+  way an editor is handed a project rather than a file. `gaze --help` says so.
+- **With no folder chosen the sidebar says so** and offers the button, rather than
+  guessing at the working or home directory — the way an editor with no project open
+  behaves. A folder is opened from the header, from `gaze <folder>`, or not at all.
+
+### Changed
+
+- **The tab row is the chips and nothing else.** The `+` that sat at its right-hand
+  end is gone; the toolbar already has a new-file button and the second one crowded
+  the chips.
+- **The header names the folder in the middle of its bar**, so a long name ellipsises
+  to fit. In a side slot it was cut to `...`: a label that truncates with an ellipsis
+  reports the ellipsis as its minimum width, so the slot gave it room for nothing else.
+
+### Tests
+
+- `filespanel_test.go`: the panel with no folder chosen (nothing listed, the notice up,
+  the header saying `Files`), `OpenFolder` showing a folder without opening a buffer,
+  dragging the edge wider and remembering it, clamping at both ends, and the grip
+  offering the resize cursor.
+- `tabstrip_test.go`: the bar is the chips alone (the strip gets the whole width), and
+  hovering a chip names the whole file and its folder and clears when the pointer
+  leaves.
+
 ## [1.15.0] - 2026-11-30
 
 The sidebar is a folder tree, and the tab bar is quieter.

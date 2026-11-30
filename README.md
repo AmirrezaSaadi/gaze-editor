@@ -69,13 +69,18 @@ day-to-day features you actually reach for — no plugin system, no bloat.
   (it is remembered for next time) and read this one again. Clicking a folder opens
   or closes it, clicking a file opens it in a tab; subdirectories come first, hidden
   names are left out, and a link to a folder is skipped so the tree cannot be walked
-  in circles. It starts hidden, so the text keeps the window
+  in circles. Drag the hairline at its edge to make it wider or narrower — anything
+  from 140 to 480 px, remembered. It starts hidden, and with no folder chosen it says
+  so and offers the button rather than guessing at a directory, the way an editor with
+  no project open does
 - **Find & replace** — next with wrap-around, match-case, **regex** (with `$1`
   capture groups), and a persisted **search history** (`Alt+Up` / `Alt+Down`);
   works across a whole large file, not just the visible window, and while the bar
   is open the scrollbar carries a tick per matching line, so you can see where a
   query lives in the file without jumping through it
 - **Go to line** — jump straight to a line number, or `file:line:col` on the CLI
+- **A folder on the command line** — `gaze src/` shows `src` in the files sidebar and
+  opens no buffer, the way an editor is handed a project rather than a file
 - **Smart typing** — a break keeps the indentation of the line it starts on, opens
   a level after `{`, `(`, `[` or a block colon, and pushes a bracket that sat at the
   caret onto its own line; backspace in the margin removes one indentation level;
@@ -156,7 +161,7 @@ git diff | gaze           # piped stdin is loaded automatically
 
 ```
 Gaze/
-  cmd/gaze/main.go        # CLI parsing (file:line:col) + entry point
+  cmd/gaze/main.go        # CLI parsing (file:line:col, or a folder) + entry point
   internal/editor/
     editor.go             # window wiring, slim toolbar, menus, status, theme
     fileops.go            # file I/O (atomic), recent files, session, geometry

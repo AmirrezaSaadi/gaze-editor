@@ -1,6 +1,6 @@
 // Command gaze is a tiny, fast, keyboard-friendly text editor built on Fyne.
 //
-//	usage: gaze [file[:line[:col]]]
+//	usage: gaze [file[:line[:col]] | dir]
 //	       gaze -        read a buffer from standard input
 package main
 
@@ -20,7 +20,7 @@ import (
 // version is the build version. Release builds override it with
 // -ldflags "-X main.version=$VERSION" so the binary cannot drift from the tag
 // it was cut from; the literal below is what `go run` and `go test` report.
-var version = "1.15.0"
+var version = "1.16.0"
 
 func main() {
 	// Keep the resident set small: let the collector run eagerly rather than
@@ -109,6 +109,12 @@ func main() {
 			ed.SetStatus("stdin — unsaved")
 		}
 	case file != "":
+		if st, err := os.Stat(file); err == nil && st.IsDir() {
+			// `gaze dir/`: show the folder in the files sidebar and open no buffer,
+			// the way an editor is handed a project rather than a file.
+			ed.OpenFolder(file)
+			break
+		}
 		if _, err := os.Stat(file); err != nil {
 			ed.SetContent("", file)
 			ed.SetStatus("new file — " + file)
@@ -188,7 +194,7 @@ func fileExists(path string) bool {
 func usage(w io.Writer) {
 	fmt.Fprint(w, `gaze — a tiny text editor
 
-usage: gaze [options] [file[:line[:col]]]
+usage: gaze [options] [file[:line[:col]] | dir]
        gaze -              read from standard input
 
 options:
@@ -196,16 +202,19 @@ options:
   -v, --version           print the version and exit
   -                       read a buffer from standard input
 
-A single optional file path is opened at startup (optionally positioned at a
-line/column). With no file, the previous session is restored; a piped stdin is
-loaded instead.
+A single optional path is opened at startup: a file (optionally positioned at a
+line/column), or a folder, which is shown in the files sidebar without opening a
+buffer. With no path, the previous session is restored; a piped stdin is loaded
+instead.
 
 keyboard:
   Ctrl+N/O/S  new / open / save      Ctrl+F  find & replace
+  Ctrl+P      quick open             Ctrl+B  files sidebar
   Ctrl+Z/Y    undo / redo            Ctrl+G  go to line
   Ctrl+=/-/0  zoom in / out / reset  Ctrl+Q  quit
-  Ctrl+] / [        indent / outdent
-  Ctrl+Shift+Up/Down  move line       Ctrl+Shift+D  duplicate line
-  Alt+Up/Down       find history      Esc  close find bar
+  Ctrl+]/[    indent / outdent
+  Ctrl+Shift+Up/Down  move line      Ctrl+Shift+D  duplicate line
+  Alt+Up/Down  find history          Ctrl+W  close tab
+  Ctrl+Tab / Ctrl+Shift+Tab  next / previous tab
 `)
 }
