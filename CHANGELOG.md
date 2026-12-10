@@ -11,6 +11,40 @@ Releases are published on the
 
 Nothing yet.
 
+## [1.16.1] - 2026-12-10
+
+Upgraded to Fyne v2.8.4, and the limitation list now says which limits are whose.
+
+### Changed
+
+- **Fyne v2.8.2 → v2.8.4**, two releases of fixes that touch this program directly:
+  a memory leak with a custom theme in a text-heavy application (#6713 — Gaze installs
+  a scaling wrapper around Fyne's themes), text after a missing glyph that was drawn
+  too far right and measured too wide, CJK fallback fonts that oscillated between two
+  faces every few characters (#6450), a `PopUp` that hid without telling the focused
+  widget it had lost focus (#4374 — the dialog-focus workaround from v1.10.1 is still
+  in place but now has less to do), and a performance pass over text and scrolling
+  (#6602, #6640, #6655). One behaviour does change: a glyph the font does not have is
+  now measured at one cell instead of two. Nothing in the editor moved — the whole
+  test suite passes unchanged.
+
+### Fixed
+
+- **The "Known limitations" list claimed to be about Fyne and mostly was not.**
+  Thirteen of its fourteen entries were choices of ours (tab expansion, the Markdown
+  subset, the highlighting line cap, the 2 GiB refusal, wrap above 8M lines, and so on)
+  under a heading that blamed the toolkit. It is now split: ours, then the toolkit's.
+  The IME entry was also wrong in a way worth correcting: `widget.Entry` has no IME
+  either — Fyne exposes no composition API at all, which is why an upstream pull
+  request adding one (#4614) was closed: the desktop driver sits on GLFW, which has had
+  no IME support since 3.1.
+- **A theme switch that costs about 1.5 MB is now written down.** Measured on v2.8.4
+  with six lines of plain Fyne and no Gaze code: each `Settings().SetTheme` retains
+  ~1.5 MB, whether the themes are rebuilt or reused, and a heap profile puts it in
+  `go-text/typesetting` font tables (`ParseGlyf`, `parsePoints`, `font.NewFace`) — the
+  fonts are re-parsed and the old parse is kept alive. The list says so instead of
+  leaving it unsaid.
+
 ## [1.16.0] - 2026-12-01
 
 The sidebar resizes, folder arguments, and a tab bar with nothing extra in it.

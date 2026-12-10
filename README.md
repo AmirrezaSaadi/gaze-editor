@@ -294,11 +294,19 @@ lines first.
 - The UI is deliberately slim: a five-button toolbar, a two-row find bar and a
   compact status line — no extra chrome, no placeholder text.
 
-## Known limitations (Fyne)
+## Known limitations
 
-- **No IME composition.** Gaze's editing surface is drawn by Gaze, so a
-  composing input method (CJK, some keyboard layouts) cannot attach to it the way
-  it attaches to `widget.Entry`; typed runes are inserted directly.
+Most of these are choices of ours rather than limits of the toolkit. The last two
+are Fyne's: one is a bug with a reproduction anyone can run, the other cannot be
+fixed inside Fyne.
+
+### Ours
+
+- A Chinese, Japanese or Korean character on a machine with no font for it is drawn
+  as a one-cell replacement box, while the grid counts it as two: the caret drifts on
+  that text. A system font with those glyphs fixes the glyphs and the alignment
+  together. (Runes that a font does have — the usual case — are counted from the
+  font's own advance.)
 - Tabs are expanded to the editor's indent width for display, so a file that
   mixes tabs and spaces lines up by column, not by tab stop.
 - Markdown is approximated: headings, lists, quotes, rules and fences get a
@@ -327,6 +335,24 @@ lines first.
   than finishing and installing itself.
 - BOM-less UTF-16 is detected and refused with an explanatory message rather
   than decoded, because guessing the byte order of an unmarked file is not safe.
+
+### The toolkit's
+
+- **No IME composition, anywhere in Fyne.** A composing input method (CJK, some
+  keyboard layouts) cannot attach to any surface Fyne draws — not to Gaze's editor
+  and not to `widget.Entry` either, because Fyne has no composition (preedit) API at
+  all: its drivers forward committed runes and nothing else. The reason is one level
+  down: Fyne's desktop driver sits on GLFW, which has had no IME support since 3.1, so
+  this cannot be fixed inside Fyne. (An upstream pull request that added it, #4614,
+  was closed for exactly that reason — it needed a fork of GLFW as well.) What Gaze
+  does is make the committed runes land on the right cells; see the CJK note above.
+- **Switching the theme repeatedly costs memory.** Each `Settings().SetTheme` call
+  retains about 1.5 MB (measured with Fyne v2.8.4: six lines of plain Fyne, no Gaze
+  code, and the same whether themes are rebuilt or reused). A heap profile shows the
+  memory held in `go-text/typesetting` font tables — `ParseGlyf`, `parsePoints`,
+  `font.NewFace` — so the fonts are re-parsed on a theme change and the old parse is
+  never released. Toggling the theme a few dozen times is hundreds of megabytes in a
+  window as busy as Gaze's. Not worked around here.
 
 ## Changes
 
