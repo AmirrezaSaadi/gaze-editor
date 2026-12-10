@@ -352,7 +352,13 @@ fixed inside Fyne.
   memory held in `go-text/typesetting` font tables — `ParseGlyf`, `parsePoints`,
   `font.NewFace` — so the fonts are re-parsed on a theme change and the old parse is
   never released. Toggling the theme a few dozen times is hundreds of megabytes in a
-  window as busy as Gaze's. Not worked around here.
+  window as busy as Gaze's. Not worked around here: reported with a six-line
+  reproduction as
+  [fyne-io/fyne#6736](https://github.com/fyne-io/fyne/issues/6736), with a fix open as
+  [fyne-io/fyne#6737](https://github.com/fyne-io/fyne/pull/6737) — a theme change
+  clears the *faces*, which it must, but not the *parsed* fonts, which it must not:
+  re-parsing gives the text shaper a font it has never seen, and it caches that one
+  too.
 
 ## Changes
 
