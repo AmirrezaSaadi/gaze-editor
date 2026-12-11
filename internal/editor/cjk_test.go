@@ -65,7 +65,7 @@ func TestCJKCaretAndSelectionDraw(t *testing.T) {
 	v := e.code
 	v.setCaret(pos{row: 0, col: 2}) // after 你好: cell 4
 	_, charW := v.metrics()
-	inset := v.inset()
+	inset := v.textX() // the text starts after the gutter of line numbers
 	v.render()
 
 	wantX := inset + 4*charW
@@ -108,7 +108,7 @@ func TestCJKWrap(t *testing.T) {
 	charW := mustCharW(v)
 	// Give the widget itself exactly eight cells of text beside the scrollbar,
 	// rather than trusting the window's chrome to add up to that.
-	v.Resize(fyne.NewSize(2*v.inset()+v.barWidth()+8*charW+charW/2, 400))
+	v.Resize(fyne.NewSize(v.textX()+v.inset()+v.barWidth()+8*charW+charW/2, 400))
 	if got := v.wrapCells(); got != 8 {
 		t.Fatalf("wrap width = %d cells, want 8", got)
 	}

@@ -27,6 +27,7 @@ const (
 	appTitle = "Gaze"
 
 	prefWrap      = "wordWrap"
+	prefLineNum   = "lineNumbers"
 	prefTrim      = "trimOnSave"
 	prefAutosave  = "autosave"
 	prefSyntax    = "syntaxHighlighting"
@@ -132,18 +133,19 @@ type Editor struct {
 	tipBG    *canvas.Rectangle
 	tipText  *canvas.Text
 
-	recentMenu    *fyne.Menu
-	themeItems    map[string]*fyne.MenuItem
-	wrapItem      *fyne.MenuItem
-	trimItem      *fyne.MenuItem
-	autosaveItem  *fyne.MenuItem
-	syntaxItem    *fyne.MenuItem
-	smartItem     *fyne.MenuItem
-	autoCloseItem *fyne.MenuItem
-	langsDialog   *dialog.CustomDialog // open languages dialog, if any
-	langItem      *fyne.MenuItem
-	langMenu      *fyne.Menu
-	langs         []*grammar // installed definitions, cached until one changes
+	recentMenu      *fyne.Menu
+	themeItems      map[string]*fyne.MenuItem
+	wrapItem        *fyne.MenuItem
+	trimItem        *fyne.MenuItem
+	autosaveItem    *fyne.MenuItem
+	syntaxItem      *fyne.MenuItem
+	smartItem       *fyne.MenuItem
+	autoCloseItem   *fyne.MenuItem
+	langsDialog     *dialog.CustomDialog // open languages dialog, if any
+	lineNumbersItem *fyne.MenuItem
+	langItem        *fyne.MenuItem
+	langMenu        *fyne.Menu
+	langs           []*grammar // installed definitions, cached until one changes
 
 	themes *theme.Manager
 
@@ -152,6 +154,7 @@ type Editor struct {
 	loading     bool
 	largeFile   bool
 	wrap        bool
+	lineNumbers bool
 	trimOnSave  bool
 	autosaveOn  bool
 	syntaxOn    bool
@@ -198,6 +201,7 @@ func New(a fyne.App, w fyne.Window) *Editor {
 		themes:      theme.NewManager(a),
 		themeItems:  map[string]*fyne.MenuItem{},
 		wrap:        a.Preferences().BoolWithFallback(prefWrap, true),
+		lineNumbers: a.Preferences().BoolWithFallback(prefLineNum, true),
 		trimOnSave:  a.Preferences().BoolWithFallback(prefTrim, false),
 		autosaveOn:  a.Preferences().BoolWithFallback(prefAutosave, true),
 		syntaxOn:    a.Preferences().BoolWithFallback(prefSyntax, true),
@@ -499,9 +503,12 @@ func (e *Editor) buildMenus() {
 
 	e.filesItem = accel("Files", fyne.KeyB, fyne.KeyModifierControl, e.ToggleFiles)
 	e.filesItem.Checked = e.app.Preferences().BoolWithFallback(prefFiles, false)
+	e.lineNumbersItem = fyne.NewMenuItem("Line Numbers", e.ToggleLineNumbers)
+	e.lineNumbersItem.Checked = e.lineNumbers
 
 	view := fyne.NewMenu("View",
 		e.filesItem,
+		e.lineNumbersItem,
 		fyne.NewMenuItemSeparator(),
 		e.syntaxItem,
 		e.langItem,
@@ -779,6 +786,20 @@ func (e *Editor) clipboard(sc fyne.Shortcut) {
 	if e.code != nil {
 		e.code.TypedShortcut(sc)
 	}
+}
+
+// ToggleLineNumbers shows or hides the gutter of line numbers on the left, and
+// persists the choice.
+func (e *Editor) ToggleLineNumbers() {
+	e.lineNumbers = !e.lineNumbers
+	e.app.Preferences().SetBool(prefLineNum, e.lineNumbers)
+	if e.lineNumbersItem != nil {
+		e.lineNumbersItem.Checked = e.lineNumbers
+	}
+	if e.code != nil {
+		e.code.render()
+	}
+	e.setStatus("line numbers " + onOff(e.lineNumbers))
 }
 
 // ToggleWrap flips word wrapping and persists the choice.

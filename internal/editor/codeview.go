@@ -4,6 +4,7 @@ import (
 	"image/color"
 	"math"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -26,6 +27,10 @@ const (
 	// dragScrollZone is the height of the band at the top and bottom of the view
 	// in which dragging a selection scrolls the document.
 	dragScrollZone = 16
+	// gutterPad is the space either side of the line numbers, and gutterGap the space
+	// between the last digit and the text.
+	gutterPad = 6
+	gutterGap = 4
 	// maxCodeUndoEdits and maxCodeUndoBytes cap the large-file undo history: each
 	// entry holds only the text it replaced, so thousands of small edits are
 	// cheap.
@@ -88,6 +93,11 @@ type codeView struct {
 	anchor pos
 
 	shift, ctrl, alt bool // modifier state, tracked from KeyDown/KeyUp
+	// dragLines is set while a drag started in the line-number gutter, which selects
+	// whole lines rather than running from the cell the pointer is over.
+	dragLines bool
+	// lineAnchor is the document row a gutter drag started on.
+	lineAnchor int
 
 	focused  bool
 	dragging bool
@@ -119,6 +129,13 @@ type codeView struct {
 	marks     []int
 	markRects []*canvas.Rectangle
 	markColor color.NRGBA
+
+	// numTexts is the pool of line numbers: one per visible row, drawn in the gutter
+	// at the left. numDim and numBright are their colours, the second for the line the
+	// caret is on.
+	numTexts  []*canvas.Text
+	numDim    color.NRGBA
+	numBright color.NRGBA
 	brColor   color.NRGBA
 	brValid   bool
 	brOK      bool
@@ -240,6 +257,30 @@ func (v *codeView) inset() float32 {
 	return v.Theme().Size(theme.SizeNameInnerPadding)
 }
 
+// lineNumberDigits is how many digits the last line number takes.
+func (v *codeView) lineNumberDigits() int {
+	return len(strconv.Itoa(max(v.docLines(), 1)))
+}
+
+// gutterWidth is the width of the line-number column, or zero when it is off.
+func (v *codeView) gutterWidth() float32 {
+	if v.ed == nil || !v.ed.lineNumbers || v.doc == nil {
+		return 0
+	}
+	_, charW := v.metrics()
+	return float32(v.lineNumberDigits())*charW + 2*gutterPad + gutterGap
+}
+
+// textX is where a line of text starts: the widget's inset, plus the line numbers when
+// they are shown.
+func (v *codeView) textX() float32 { return v.inset() + v.gutterWidth() }
+
+// overNumbers reports whether x is in the line-number column. A click there selects the
+// line rather than placing the caret between two characters.
+func (v *codeView) overNumbers(x float32) bool {
+	return v.gutterWidth() > 0 && x < v.textX()
+}
+
 // barWidth is the width of the scrollbar gutter.
 func (v *codeView) barWidth() float32 {
 	return v.Theme().Size(theme.SizeNameScrollBar) + v.Theme().Size(theme.SizeNamePadding)
@@ -264,7 +305,7 @@ func (v *codeView) visibleCells() int {
 	if charW <= 0 {
 		return 1
 	}
-	n := int((v.Size().Width - 2*v.inset() - v.barWidth()) / charW)
+	n := int((v.Size().Width - v.textX() - v.inset() - v.barWidth()) / charW)
 	if n < 1 {
 		return 1
 	}
@@ -1295,13 +1336,13 @@ func (v *codeView) posAtPoint(p fyne.Position) pos {
 		g = last
 	}
 	row, chunk := v.rowOf(g)
-	cell := v.xoffCell + int(math.Round(float64((p.X-v.inset())/charW)))
+	cell := v.xoffCell + int(math.Round(float64((p.X-v.textX())/charW)))
 	if v.wrap {
 		if starts := v.wrapStarts(row); len(starts) > 0 {
 			if chunk >= len(starts) {
 				chunk = len(starts) - 1
 			}
-			cell = starts[chunk] + int(math.Round(float64((p.X-v.inset())/charW)))
+			cell = starts[chunk] + int(math.Round(float64((p.X-v.textX())/charW)))
 		}
 	}
 	return pos{row: row, col: v.colAtCell(row, cell)}
@@ -1393,7 +1434,9 @@ func (v *codeView) MouseOut() { v.hoverBar = false }
 
 // setHover updates the scrollbar hover state from a pointer position.
 func (v *codeView) setHover(p fyne.Position) {
-	v.hoverBar = v.overBar(p.X)
+	// The scrollbar and the number column are both places the pointer sits over
+	// chrome rather than text, so both keep the plain arrow.
+	v.hoverBar = v.overBar(p.X) || v.overNumbers(p.X)
 }
 
 // inGutter reports whether x is past the text, in the scrollbar gutter. Clicks
@@ -1560,7 +1603,8 @@ func (v *codeView) paste() {
 
 // --- mouse ------------------------------------------------------------------
 
-// Tapped places the caret where the pointer is.
+// Tapped places the caret where the pointer is, or picks the whole line when the click
+// was on a line number.
 func (v *codeView) Tapped(ev *fyne.PointEvent) {
 	if v.doc == nil || v.inGutter(ev.Position.X) {
 		return
@@ -1569,7 +1613,51 @@ func (v *codeView) Tapped(ev *fyne.PointEvent) {
 	// instance because a dialog closed without giving it back.
 	v.ed.takeFocus()
 	v.dragging = false
+	if v.overNumbers(ev.Position.X) {
+		v.selectLine(v.rowAtPoint(ev.Position), false)
+		return
+	}
 	v.setCaret(v.posAtPoint(ev.Position))
+}
+
+// rowAtPoint is the document row a point is over, wrapped rows included.
+func (v *codeView) rowAtPoint(p fyne.Position) int {
+	lineH, _ := v.metrics()
+	if lineH <= 0 {
+		return v.caret.row
+	}
+	g := v.topRow + int((p.Y-v.inset())/lineH)
+	if g < v.topRow {
+		g = v.topRow
+	}
+	if last := v.topRow + v.visibleLines() - 1; g > last {
+		g = last
+	}
+	row, _ := v.rowOf(g)
+	return row
+}
+
+// selectLine puts the selection on whole lines: what a click or a drag in the number
+// column does. The selection runs from the row the click started on to row, the row the
+// pointer is over now.
+func (v *codeView) selectLine(row int, extend bool) {
+	if row < 0 {
+		row = 0
+	}
+	if last := v.docLines() - 1; row > last {
+		row = last
+	}
+	start, end := 0, v.lineLen(row)
+	if extend && row < v.lineAnchor {
+		start, end = v.lineLen(row), 0
+	}
+	if !extend {
+		v.lineAnchor = row
+	}
+	v.anchor = pos{row: v.lineAnchor, col: start}
+	v.caret = pos{row: row, col: end}
+	v.followCaret()
+	v.render()
 }
 
 // DoubleTapped selects the word under the pointer.
@@ -1601,21 +1689,31 @@ func (v *codeView) DoubleTapped(ev *fyne.PointEvent) {
 	v.render()
 }
 
-// MouseDown decides whether this drag is a selection or a scrollbar drag.
+// MouseDown decides what a drag is: the scrollbar, a selection of whole lines in the
+// number column, or a selection of text.
 func (v *codeView) MouseDown(ev *desktop.MouseEvent) {
 	v.dragging = true
 	v.dragBar = v.inGutter(ev.Position.X)
 	if v.dragBar {
+		v.dragLines = false
 		v.dragToBar(ev.Position.Y)
 		return
 	}
 	v.ed.takeFocus()
+	if v.overNumbers(ev.Position.X) {
+		v.dragLines = true
+		v.lineAnchor = v.rowAtPoint(ev.Position)
+		v.selectLine(v.lineAnchor, false)
+		return
+	}
+	v.dragLines = false
 	v.setCaret(v.posAtPoint(ev.Position))
 }
 
 // MouseUp ends a drag.
 func (v *codeView) MouseUp(*desktop.MouseEvent) {
 	v.dragging = false
+	v.dragLines = false
 }
 
 // Dragged extends the selection or drags the scrollbar.
@@ -1633,6 +1731,17 @@ func (v *codeView) Dragged(ev *fyne.DragEvent) {
 	// Dragging past the top or bottom edge scrolls, so a selection can run off
 	// the visible area.
 	lineH, _ := v.metrics()
+	if v.dragLines {
+		if lineH > 0 {
+			if ev.Position.Y < dragScrollZone {
+				v.scrollLines(-1)
+			} else if ev.Position.Y > v.Size().Height-dragScrollZone {
+				v.scrollLines(1)
+			}
+		}
+		v.selectLine(v.rowAtPoint(ev.Position), true)
+		return
+	}
 	if lineH > 0 {
 		if ev.Position.Y < dragScrollZone {
 			v.scrollLines(-1)
@@ -1647,6 +1756,7 @@ func (v *codeView) Dragged(ev *fyne.DragEvent) {
 // DragEnd finishes a selection drag.
 func (v *codeView) DragEnd() {
 	v.dragging = false
+	v.dragLines = false
 }
 
 // dragToBar scrolls so the scrollbar thumb sits under y.
@@ -1779,6 +1889,9 @@ func (r *codeRenderer) rebuildObjects() {
 	v := r.v
 	r.objects = r.objects[:0]
 	r.objects = append(r.objects, v.bg)
+	for _, t := range v.numTexts {
+		r.objects = append(r.objects, t)
+	}
 	for _, s := range v.sels {
 		r.objects = append(r.objects, s)
 	}
@@ -1800,7 +1913,7 @@ func (r *codeRenderer) rebuildObjects() {
 // textCount is how many text objects the view holds. It has to follow the size of
 // the screen, never the size of the document.
 func (v *codeView) textCount() int {
-	n := 0
+	n := len(v.numTexts)
 	for _, pool := range v.segs {
 		n += len(pool)
 	}
@@ -1846,7 +1959,8 @@ func (r *codeRenderer) sync() {
 	r.ensure(vis + 1)
 
 	inset := v.inset()
-	width := v.Size().Width - inset
+	textX := v.textX()
+	width := v.Size().Width - textX
 	v.bg.Move(fyne.NewPos(0, 0))
 	v.bg.Resize(v.Size())
 
@@ -1897,7 +2011,7 @@ func (r *codeRenderer) sync() {
 				t.Color = c
 				t.Refresh()
 			}
-			at := fyne.NewPos(inset+float32(sg.cell)*charW, inset+float32(i)*lineH)
+			at := fyne.NewPos(textX+float32(sg.cell)*charW, inset+float32(i)*lineH)
 			if t.Position() != at {
 				t.Move(at)
 			}
@@ -1912,11 +2026,12 @@ func (r *codeRenderer) sync() {
 		}
 		v.segUsed[i] = used
 	}
+	r.syncNumbers(vis, lineH)
 	r.rebuildObjects()
 
-	r.syncSelection(vis, lineH, charW, inset)
-	r.syncBrackets(lineH, charW, inset)
-	r.syncCaret(lineH, charW, inset)
+	r.syncSelection(vis, lineH, charW, textX)
+	r.syncBrackets(lineH, charW, textX)
+	r.syncCaret(lineH, charW, textX)
 
 	// Scrollbar.
 	size := v.Size()
@@ -1937,8 +2052,63 @@ func (r *codeRenderer) sync() {
 	}
 }
 
+// syncNumbers draws the gutter: the number of each document line on the first visual
+// row it occupies, and nothing on the rows a wrapped line continues onto.
+func (r *codeRenderer) syncNumbers(vis int, lineH float32) {
+	v := r.v
+	gutter := v.gutterWidth()
+	if gutter <= 0 {
+		for _, t := range v.numTexts {
+			t.Hide()
+		}
+		return
+	}
+	if len(v.numTexts) < vis {
+		th := v.Theme()
+		variant := variantOf(v.ed)
+		v.numDim = color.NRGBAModel.Convert(th.Color(theme.ColorNamePlaceHolder, variant)).(color.NRGBA)
+		v.numBright = color.NRGBAModel.Convert(th.Color(theme.ColorNameForeground, variant)).(color.NRGBA)
+		for len(v.numTexts) < vis {
+			t := canvas.NewText("", v.numDim)
+			t.Alignment = fyne.TextAlignTrailing
+			t.TextSize = th.Size(theme.SizeNameText)
+			v.numTexts = append(v.numTexts, t)
+		}
+	}
+	total := v.totalRows()
+	for i, t := range v.numTexts {
+		if i >= vis || v.topRow+i >= total {
+			t.Hide()
+			continue
+		}
+		row, chunk := v.rowOf(v.topRow + i)
+		if chunk != 0 {
+			t.Hide() // a wrapped line is numbered once, where it starts
+			continue
+		}
+		text := strconv.Itoa(row + 1)
+		if t.Text != text {
+			t.Text = text
+			t.Refresh()
+		}
+		c := v.numDim
+		if row == v.caret.row {
+			c = v.numBright
+		}
+		if t.Color != c {
+			t.Color = c
+			t.Refresh()
+		}
+		t.Move(fyne.NewPos(v.inset(), v.inset()+float32(i)*lineH))
+		// The numbers end a gap short of the text, so the widest of them does not
+		// touch the first character of the line.
+		t.Resize(fyne.NewSize(gutter-gutterGap, lineH))
+		t.Show()
+	}
+}
+
 // syncSelection draws one highlight per visible row that has selected text.
-func (r *codeRenderer) syncSelection(vis int, lineH, charW, inset float32) {
+func (r *codeRenderer) syncSelection(vis int, lineH, charW, textX float32) {
 	v := r.v
 	for _, s := range v.sels {
 		s.Hide()
@@ -2004,14 +2174,14 @@ func (r *codeRenderer) syncSelection(vis int, lineH, charW, inset float32) {
 		}
 		rect := v.sels[i]
 		rect.Show()
-		x := inset + float32(startCell-lo)*charW
-		rect.Move(fyne.NewPos(x, inset+float32(i)*lineH))
+		x := textX + float32(startCell-lo)*charW
+		rect.Move(fyne.NewPos(x, r.v.inset()+float32(i)*lineH))
 		rect.Resize(fyne.NewSize(float32(endCell-startCell)*charW, lineH))
 	}
 }
 
 // syncCaret draws the caret block.
-func (r *codeRenderer) syncCaret(lineH, charW, inset float32) {
+func (r *codeRenderer) syncCaret(lineH, charW, textX float32) {
 	v := r.v
 	if !v.focused {
 		v.caretRect.Hide()
@@ -2028,9 +2198,9 @@ func (r *codeRenderer) syncCaret(lineH, charW, inset float32) {
 			origin = starts[c]
 		}
 	}
-	x := inset + float32(cell-origin)*charW
+	x := textX + float32(cell-origin)*charW
 	g := v.caretRow()
-	y := inset + float32(g-v.topRow)*lineH
+	y := v.inset() + float32(g-v.topRow)*lineH
 	if g < v.topRow || g >= v.topRow+v.visibleLines() {
 		v.caretRect.Hide()
 		return

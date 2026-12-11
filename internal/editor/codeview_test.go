@@ -63,7 +63,9 @@ func TestCodeViewDrawsOnlyVisibleLines(t *testing.T) {
 	if vis < 5 {
 		t.Fatalf("only %d visible lines in a 900x650 window", vis)
 	}
-	if got := small.code.textCount(); got > vis+1 {
+	// Two kinds of object are drawn per visible row - the text and its line number -
+	// so the count is a multiple of the screen, never of the document.
+	if got := small.code.textCount(); got > 2*vis+2 {
 		t.Fatalf("%d text objects for %d visible lines", got, vis)
 	}
 	if big.code.textCount() != small.code.textCount() {
@@ -320,11 +322,12 @@ func TestCodeViewMouse(t *testing.T) {
 	e, _ := openCode(t, "first line\nsecond line\nthird\n")
 	v := e.code
 	lineH, charW := v.metrics()
-	inset := v.inset()
+	textX := v.textX() // the text starts after the gutter of line numbers
+	inset := v.inset() // the vertical edge stays where it was
 
 	at := func(row, col int) fyne.Position {
 		// A point a fifth of the way into the character: nearest boundary is its start.
-		return fyne.NewPos(inset+float32(col)*charW+charW/5, inset+float32(row)*lineH+lineH/2)
+		return fyne.NewPos(textX+float32(col)*charW+charW/5, inset+float32(row)*lineH+lineH/2)
 	}
 
 	v.Tapped(&fyne.PointEvent{Position: at(1, 3)})
@@ -755,7 +758,8 @@ func TestCodeViewWrapCaretAndMouse(t *testing.T) {
 	v.setWrap(true)
 	cells := v.wrapCells()
 	lineH, charW := v.metrics()
-	inset := v.inset()
+	textX := v.textX() // the text starts after the gutter of line numbers
+	inset := v.inset() // the vertical edge stays where it was
 
 	// The caret at the end of the line is on the last visual row.
 	v.setCaret(pos{row: 0, col: 300})
@@ -769,7 +773,7 @@ func TestCodeViewWrapCaretAndMouse(t *testing.T) {
 
 	// Clicking the second visual row lands on a column in that row's range.
 	y := inset + 1.5*lineH
-	got := v.posAtPoint(fyne.NewPos(inset+charW*2+charW/5, y))
+	got := v.posAtPoint(fyne.NewPos(textX+charW*2+charW/5, y))
 	if got.row != 0 {
 		t.Fatalf("click landed on line %d, want 0", got.row)
 	}

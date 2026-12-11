@@ -24,7 +24,8 @@ func TestCursorOverScrollbar(t *testing.T) {
 		t.Fatalf("the scrollbar gutter starts at %v of %v", barX, width)
 	}
 
-	inText := &desktop.MouseEvent{PointEvent: fyne.PointEvent{Position: fyne.NewPos(10, height/2)}}
+	// x=10 is the line-number column now; the text starts past it.
+	inText := &desktop.MouseEvent{PointEvent: fyne.PointEvent{Position: fyne.NewPos(v.textX()+2, height/2)}}
 	onBar := &desktop.MouseEvent{PointEvent: fyne.PointEvent{Position: fyne.NewPos(barX+2, height/2)}}
 
 	v.MouseIn(inText)

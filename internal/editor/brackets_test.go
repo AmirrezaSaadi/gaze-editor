@@ -108,7 +108,7 @@ func TestBracketBoxesAreDrawn(t *testing.T) {
 		t.Fatal("the matched pair is not marked")
 	}
 	_, charW := v.metrics()
-	inset := v.inset()
+	inset := v.textX()          // the text starts after the gutter of line numbers
 	wantOpen := inset + 1*charW // the "(" is the second cell
 	if got := v.brushes[0].Position().X; got != wantOpen {
 		t.Fatalf("first box at x=%v, want %v", got, wantOpen)
