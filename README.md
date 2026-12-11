@@ -78,6 +78,12 @@ day-to-day features you actually reach for — no plugin system, no bloat.
   works across a whole large file, not just the visible window, and while the bar
   is open the scrollbar carries a tick per matching line, so you can see where a
   query lives in the file without jumping through it
+- **Line numbers** — a gutter on the left, as wide as the longest number in the file,
+  with the line the caret sits on drawn brighter than the rest. Clicking a number picks
+  that whole line and dragging down the numbers picks several; a soft-wrapped line is
+  numbered once, where it starts. `View → Line Numbers` turns them off (remembered), and
+  the text moves over: clicks, the caret, the selection, the bracket boxes and the wrap
+  width all measure from where the text now starts
 - **Go to line** — jump straight to a line number, or `file:line:col` on the CLI
 - **A folder on the command line** — `gaze src/` shows `src` in the files sidebar and
   opens no buffer, the way an editor is handed a project rather than a file

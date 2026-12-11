@@ -11,6 +11,35 @@ Releases are published on the
 
 Nothing yet.
 
+## [1.17.0] - 2026-12-11
+
+Line numbers.
+
+### Added
+
+- **Line numbers.** A gutter at the left of the text, as wide as the widest line number
+  in the file — so a file that grows into another digit shifts the text once, rather than
+  the numbers moving on every scroll — with the number of the caret's line drawn brighter
+  than the rest. A soft-wrapped line is numbered once, where it starts, and the rows it
+  continues onto are blank.
+- Clicking a number selects that whole line, and dragging down the numbers selects
+  several; the pointer over them is an arrow rather than the text caret, so a click can
+  never place the caret a column out.
+- `View → Line Numbers` turns the gutter off, and the choice is remembered. Everything
+  that is placed relative to the text moved with it: clicks, the caret, the selection,
+  the box drawn around matched brackets, and the width a wrapped line has to fit in.
+
+### Tests
+
+- `linenumbers_test.go`: the visible lines are numbered and the caret's line is brighter,
+  nothing is drawn with the feature off and the text goes back to the edge; the gutter
+  grows by exactly one character per digit; a click and the caret are offset by the
+  gutter instead of landing a column out; clicking a number selects its line and dragging
+  the numbers selects several; a wrapped line is numbered once; the cursor over the
+  column is an arrow; and the choice survives a restart.
+- The mouse, wrap, bracket and CJK tests now measure from the text origin rather than the
+  widget's inset, which is where the text starts with the gutter on.
+
 ## [1.16.1] - 2026-12-10
 
 Upgraded to Fyne v2.8.4, and the limitation list now says which limits are whose.
