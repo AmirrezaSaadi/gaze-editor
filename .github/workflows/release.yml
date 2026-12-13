@@ -131,15 +131,18 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
+      # Before the artifacts are downloaded: checkout cleans the workspace, which
+      # would delete them.
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
           merge-multiple: true
 
-      - uses: actions/checkout@v4
-
       - name: Build the release icons
         run: |
+          mkdir -p artifacts
           python3 -c "import PIL" || pip install --quiet pillow
           python3 - <<'PYEOF'
           from PIL import Image
