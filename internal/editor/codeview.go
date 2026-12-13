@@ -30,7 +30,10 @@ const (
 	// gutterPad is the space either side of the line numbers, and gutterGap the space
 	// between the last digit and the text.
 	gutterPad = 6
-	gutterGap = 4
+	gutterGap = 10
+	// caretPadY is how far the caret stops short of the top and bottom of its row, so
+	// that it reads as a caret rather than as a filled block.
+	caretPadY = 2
 	// maxCodeUndoEdits and maxCodeUndoBytes cap the large-file undo history: each
 	// entry holds only the text it replaced, so thousands of small edits are
 	// cheap.
@@ -2066,11 +2069,15 @@ func (r *codeRenderer) syncNumbers(vis int, lineH float32) {
 	if len(v.numTexts) < vis {
 		th := v.Theme()
 		variant := variantOf(v.ed)
-		v.numDim = color.NRGBAModel.Convert(th.Color(theme.ColorNamePlaceHolder, variant)).(color.NRGBA)
+		// The numbers other than the caret's own are faded so that the current line
+		// number is the one the eye finds.
+		dim := color.NRGBAModel.Convert(th.Color(theme.ColorNamePlaceHolder, variant)).(color.NRGBA)
+		dim.A = 0x99
+		v.numDim = dim
 		v.numBright = color.NRGBAModel.Convert(th.Color(theme.ColorNameForeground, variant)).(color.NRGBA)
 		for len(v.numTexts) < vis {
 			t := canvas.NewText("", v.numDim)
-			t.Alignment = fyne.TextAlignTrailing
+			t.Alignment = fyne.TextAlignCenter
 			t.TextSize = th.Size(theme.SizeNameText)
 			v.numTexts = append(v.numTexts, t)
 		}
@@ -2206,8 +2213,11 @@ func (r *codeRenderer) syncCaret(lineH, charW, textX float32) {
 		return
 	}
 	v.caretRect.Show()
-	v.caretRect.Move(fyne.NewPos(x, y))
-	v.caretRect.Resize(fyne.NewSize(caretWidth, lineH))
+	// A whole-pixel x keeps the two-pixel caret the same weight in every column;
+	// at a fractional x it is drawn a pixel wider or fainter depending on where it
+	// lands, which reads as a caret that changes thickness as it moves.
+	v.caretRect.Move(fyne.NewPos(float32(math.Round(float64(x))), y+caretPadY))
+	v.caretRect.Resize(fyne.NewSize(caretWidth, lineH-2*caretPadY))
 }
 
 // markThick is the height of one search tick.

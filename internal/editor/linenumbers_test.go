@@ -1,6 +1,7 @@
 package editor
 
 import (
+	"math"
 	"testing"
 
 	"fyne.io/fyne/v2"
@@ -103,7 +104,7 @@ func TestLineNumbersOffsetClicks(t *testing.T) {
 	}
 	v.setCaret(pos{row: 0, col: 3})
 	v.render()
-	want := v.textX() + 3*v.charW()
+	want := float32(math.Round(float64(v.textX() + 3*v.charW())))
 	if got := v.caretRect.Position().X; got != want {
 		t.Fatalf("caret x = %v, want %v (inset %v + gutter %v)", got, want, v.inset(), v.gutterWidth())
 	}

@@ -1,6 +1,7 @@
 package editor
 
 import (
+	"math"
 	"strings"
 	"testing"
 
@@ -68,8 +69,10 @@ func TestCJKCaretAndSelectionDraw(t *testing.T) {
 	inset := v.textX() // the text starts after the gutter of line numbers
 	v.render()
 
-	wantX := inset + 4*charW
-	if got := v.caretRect.Position().X; !nearly(got, wantX) {
+	// The caret sits on the whole pixel nearest the cell boundary, so that its
+	// weight does not change from column to column.
+	wantX := math.Round(float64(inset + 4*charW))
+	if got := float64(v.caretRect.Position().X); got != wantX {
 		t.Errorf("caret x = %v, want %v (after two wide characters)", got, wantX)
 	}
 	// Selecting "好世" covers cells 2..6 and starts where 好 starts.
