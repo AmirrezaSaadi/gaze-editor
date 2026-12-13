@@ -114,6 +114,7 @@ jobs:
         shell: pwsh
         run: |
           Copy-Item "dist/${{ matrix.binary }}" pkg/
+          Copy-Item "Icon.png" pkg/
           Compress-Archive -Path "pkg/*" -DestinationPath "dist/gaze-$env:VERSION-${{ matrix.name }}.zip"
           Get-ChildItem dist
 
@@ -135,6 +136,19 @@ jobs:
           path: artifacts
           merge-multiple: true
 
+      - uses: actions/checkout@v4
+
+      - name: Build the release icons
+        run: |
+          python3 -c "import PIL" || pip install --quiet pillow
+          python3 - <<'PYEOF'
+          from PIL import Image
+          icon = Image.open("Icon.png").convert("RGBA")
+          icon.save("artifacts/gaze.png", optimize=True)
+          sizes = [(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)]
+          icon.save("artifacts/gaze.ico", sizes=sizes)
+          PYEOF
+
       - name: List release assets
         run: ls -lh artifacts
 
@@ -147,6 +161,8 @@ jobs:
           draft: false
           prerelease: false
           body: |
+            <img src="https://raw.githubusercontent.com/AmirrezaSaadi/gaze-editor/main/Icon.png" width="96" height="96" alt="Gaze">
+
             A tiny, fast, keyboard-first text editor for the desktop, written in Go with [Fyne](https://fyne.io).
 
             ### Downloads
@@ -158,6 +174,11 @@ jobs:
             | Windows x86-64 | `gaze-*-windows-amd64.zip` |
             | macOS Apple Silicon | `gaze-*-darwin-arm64.tar.gz` |
             | macOS Intel | `gaze-*-darwin-amd64.tar.gz` |
+
+            ### Icon
+
+            `gaze.png` (512×512) and `gaze.ico` (16–256 px) come with every release, for launchers,
+            shortcuts and packaging. The Linux and Windows archives include them as well.
 
             ### Install
 
