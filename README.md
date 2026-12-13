@@ -359,13 +359,13 @@ fixed inside Fyne.
   parsed fonts on a theme change, but the text shaper keeps a font of its own for every
   parse it has ever been given, and go-text gives no way to clear that cache
   (`SetFontCacheSize` can only raise its 32-entry minimum). So each theme change leaves
-  the parse Fyne just dropped alive in there. Not worked around here: reported with a
-  six-line reproduction as
-  [fyne-io/fyne#6736](https://github.com/fyne-io/fyne/issues/6736), with a fix open as
-  [fyne-io/fyne#6737](https://github.com/fyne-io/fyne/pull/6737) — it gives the shaper a
-  fresh instance when the font cache is cleared, which releases the old theme's fonts
-  without changing what Fyne clears. The real cure is a way to drop that cache in
-  go-text itself.
+  the parse Fyne just dropped alive in there. Fixed upstream rather than worked around
+  here: reported with a six-line reproduction as
+  [fyne-io/fyne#6736](https://github.com/fyne-io/fyne/issues/6736), and
+  [#6620](https://github.com/fyne-io/fyne/pull/6620) gives the shaper a fresh instance
+  when the font cache is cleared, which releases the old theme's fonts without changing
+  what Fyne clears. That is in `v2.8.5` and later; the release this build links against
+  still has it. The real cure is a way to drop that cache in go-text itself.
 
 ## Changes
 
