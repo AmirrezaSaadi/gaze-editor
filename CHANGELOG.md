@@ -11,6 +11,27 @@ Releases are published on the
 
 Nothing yet.
 
+## [1.17.1] - 2026-12-14
+
+The caret and the gutter, after a day of looking at them.
+
+### Fixed
+
+- **The caret no longer changes thickness as it moves.** It is drawn at the whole pixel
+  nearest its column; at a fractional offset the two-pixel bar came out three pixels wide
+  in some columns and one in others, which read as a caret that flickered in weight.
+- **The caret is shorter than its row** rather than the full line height, so it reads as a
+  caret instead of a filled block that looks like a selection.
+- **Line numbers are centred in the gutter** instead of right-aligned, and the lines other
+  than the caret's are faded, so the current line number is the one the eye finds.
+- **More room between the numbers and the text** (the gap is 10 px, up from 4).
+
+### Added
+
+- **Every release carries the icon** as `gaze.png` (512×512) and `gaze.ico` (16–256 px), and
+  the Windows archive now includes them too, for shortcuts and packaging. The release page
+  shows the icon as well.
+
 ## [1.17.0] - 2026-12-11
 
 Line numbers.
