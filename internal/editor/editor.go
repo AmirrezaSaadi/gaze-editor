@@ -183,7 +183,11 @@ type Editor struct {
 
 	// Identity of the file on disk as Gaze last read or wrote it, so a save
 	// can tell whether another program changed it underneath us.
-	diskPath  string
+	diskPath string
+	// reloadTab is the tab a load in flight should replace, rather than open a new
+	// tab for: -1 when the load is an ordinary open.
+	reloadTab int
+
 	diskMod   time.Time
 	diskSize  int64
 	diskKnown bool
@@ -211,6 +215,7 @@ func New(a fyne.App, w fyne.Window) *Editor {
 		eol:         eolLF,
 		enc:         encUTF8,
 		histIndex:   -1,
+		reloadTab:   -1,
 	}
 	w.Resize(fyne.NewSize(
 		float32(a.Preferences().FloatWithFallback(prefWinW, 820)),
@@ -450,6 +455,7 @@ func (e *Editor) buildMenus() {
 		fyne.NewMenuItemSeparator(),
 		accel("Save", fyne.KeyS, fyne.KeyModifierControl, e.SaveFile),
 		accel("Save As…", fyne.KeyS, fyne.KeyModifierControl|fyne.KeyModifierShift, e.SaveAsFile),
+		accel("Reload from Disk", fyne.KeyR, fyne.KeyModifierControl, e.ReloadFile),
 		fyne.NewMenuItemSeparator(),
 		accel("Close Tab", fyne.KeyW, fyne.KeyModifierControl, e.CloseTab),
 		accel("Next Tab", fyne.KeyTab, fyne.KeyModifierControl, e.NextTab),

@@ -11,7 +11,9 @@ import (
 	"time"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/widget"
 )
 
 const (
@@ -191,6 +193,13 @@ func (e *Editor) setContentAs(text, path, enc string, mode openMode) {
 // streamed in (rather than read into a string) reaches the editor. It becomes its
 // own tab, or takes the place of the empty buffer of a fresh window.
 func (e *Editor) setDocumentAs(doc *Document, path, eol, enc string, mode openMode, ix docIndex) {
+	if i := e.reloadTab; i >= 0 {
+		e.reloadTab = -1
+		if i < len(e.tabs) {
+			e.replaceTab(i, doc, path, eol, enc, mode, ix)
+			return
+		}
+	}
 	t := &tab{doc: doc, path: path, eol: eol, enc: enc, large: mode.large()}
 	if t.eol == "" {
 		t.eol = eolLF
@@ -370,6 +379,93 @@ func runAfter(after func()) {
 	}
 }
 
+// ReloadFile reads the buffer's file again and replaces what is in the tab. The
+// buffer keeps its place in the tab bar and its caret keeps its line, so a reload
+// after an outside change is not a jump back to the top of the file.
+func (e *Editor) ReloadFile() {
+	path := e.currentFile
+	if path == "" {
+		e.setStatus("nothing to reload — this buffer has no file")
+		return
+	}
+	if !e.dirty {
+		e.reloadFrom(path)
+		return
+	}
+	dialog.ShowConfirm("Reload from disk",
+		filepath.Base(path)+" has unsaved changes.\nThrow them away and read the file again?",
+		func(reload bool) {
+			defer e.focusCode()
+			if !reload {
+				e.setStatus("reload cancelled")
+				return
+			}
+			e.reloadFrom(path)
+		}, e.win)
+}
+
+// reloadFrom starts a read of path that replaces the tab already holding it.
+func (e *Editor) reloadFrom(path string) {
+	i := e.tabFor(path)
+	if i < 0 {
+		return // the buffer was closed while the question was up
+	}
+	e.reloadTab = i
+	e.loadPath(path, openModeFor(sizeOf(path)), nil)
+}
+
+// openModeFor picks the reading mode for a file of this size.
+func openModeFor(size int64) openMode {
+	if size >= LargeFileBytes {
+		return openLarge
+	}
+	return openNormal
+}
+
+// replaceTab puts a freshly read document into a tab that is already open.
+func (e *Editor) replaceTab(i int, doc *Document, path, eol, enc string, mode openMode, ix docIndex) {
+	t := e.tabs[i]
+	old := t.doc
+	// Where the reader was looking, kept across the reload if the new text still
+	// has that line. The visible buffer's caret lives in the view, not in the tab
+	// it was stashed into.
+	row, col := t.view.caret.row, t.view.caret.col
+	if i == e.active && e.code != nil {
+		row, col = e.code.caret.row, e.code.caret.col
+	}
+
+	t.doc = doc
+	t.eol, t.enc = eol, enc
+	if t.eol == "" {
+		t.eol = eolLF
+	}
+	if t.enc == "" {
+		t.enc = encUTF8
+	}
+	t.large = mode.large()
+	t.useTabs, t.width = detectIndent(doc.TextRange(0, indentScanLimit))
+	if t.width <= 0 {
+		t.width = 4
+	}
+	t.lang = grammarFor(path, e.languages())
+	t.diskPath, t.diskMod, t.diskSize, t.diskKnown = diskStateOf(path)
+	// The buffer now matches the file, and nothing that was edited is left to undo.
+	t.dirty = false
+	t.statKnown = false
+	t.statWords, t.statChars = 0, 0
+	t.view = viewState{rows: ix.rows, rowsCells: ix.cells}
+	t.view.caret = clampPosTo(doc, pos{row: row, col: col})
+	t.view.anchor = t.view.caret
+
+	clearRecovery(path)
+	e.active = i
+	e.loadActive(t)
+	e.refreshTabs()
+	e.refreshFiles()
+	e.setStatus("reloaded " + shortPath(path))
+	freeMemory(old.Len())
+}
+
 // SaveFile writes back to the current path, or falls back to Save As. The write
 // itself happens off the UI goroutine, so a slow disk or network mount cannot
 // freeze the window.
@@ -384,19 +480,39 @@ func (e *Editor) SaveFile() {
 	}
 	path := e.currentFile
 	if e.externalChange(path) {
-		dialog.ShowConfirm("File changed on disk",
-			filepath.Base(path)+" was changed by another program after Gaze opened it.\nOverwrite it with this buffer?",
-			func(overwrite bool) {
-				if !overwrite {
-					e.setStatus("save cancelled — file changed on disk")
-					return
-				}
-				e.recordDiskState(path) // accept the change so we do not ask twice
-				e.saveAsync(path)
-			}, e.win)
+		// Three answers, because "no" to the overwrite question is usually "show me
+		// what the other program wrote", which is a reload and not a cancel.
+		e.askChangedOnDisk(path)
 		return
 	}
 	e.saveAsync(path)
+}
+
+// askChangedOnDisk asks what to do about a file that moved on underneath the
+// buffer: write over it, read it back, or leave both alone.
+func (e *Editor) askChangedOnDisk(path string) {
+	var d *dialog.CustomDialog
+	button := func(label string, tapped func()) fyne.CanvasObject {
+		return widget.NewButton(label, func() {
+			d.Hide()
+			tapped()
+		})
+	}
+	content := container.NewVBox(
+		widget.NewLabel(filepath.Base(path)+" was changed by another program after Gaze opened it."),
+		widget.NewLabel("Overwrite it with this buffer, or read the file again and lose your edits?"),
+	)
+	d = dialog.NewCustomWithoutButtons("File changed on disk", content, e.win)
+	d.SetButtons([]fyne.CanvasObject{
+		button("Cancel", func() { e.setStatus("save cancelled — file changed on disk") }),
+		button("Reload from Disk", func() { e.reloadFrom(path) }),
+		button("Overwrite", func() {
+			e.recordDiskState(path) // accept the change so we do not ask twice
+			e.saveAsync(path)
+		}),
+	})
+	d.SetOnClosed(e.focusCode)
+	d.Show()
 }
 
 // saveRequest captures everything a save needs, so the file write can happen on

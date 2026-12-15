@@ -86,6 +86,13 @@ func (e *Editor) startOpen(path string, mode openMode, after func()) {
 		}
 		return
 	}
+	e.loadPath(path, mode, after)
+}
+
+// loadPath reads a file into a document, whether or not it is already open: the
+// caller has decided that this read should happen.
+func (e *Editor) loadPath(path string, mode openMode, after func()) {
+	name := filepath.Base(path)
 	seq := e.loadSeq.Add(1) // any load still in flight is now stale
 
 	if mode.large() {
