@@ -216,7 +216,10 @@ func (e *Editor) activate(i int) {
 	e.saveActive()
 	e.active = i
 	e.loadActive(e.tabs[i])
-	e.refreshTabs()
+	// Repaint the chips, do not rebuild them: a switch changes which one is active,
+	// not which ones exist, and every rebuild throws away a renderer per chip.
+	e.refreshChips()
+	e.revealTab()
 }
 
 // NextTab and PrevTab cycle through the open buffers, wrapping around.
