@@ -302,9 +302,9 @@ lines first.
 
 ## Known limitations
 
-Most of these are choices of ours rather than limits of the toolkit. The last two
-are Fyne's: one is a bug with a reproduction anyone can run, the other cannot be
-fixed inside Fyne.
+Most of these are choices of ours rather than limits of the toolkit. The two under
+*The toolkit's* are Fyne's: one is fixed in the version Gaze links against, the other
+cannot be fixed inside Fyne.
 
 ### Ours
 
@@ -352,20 +352,16 @@ fixed inside Fyne.
   this cannot be fixed inside Fyne. (An upstream pull request that added it, #4614,
   was closed for exactly that reason — it needed a fork of GLFW as well.) What Gaze
   does is make the committed runes land on the right cells; see the CJK note above.
-- **Switching the theme repeatedly costs memory.** Each `Settings().SetTheme` call
-  retains about 1.5 MB (measured with Fyne v2.8.4: six lines of plain Fyne, no Gaze
-  code, and the same whether themes are rebuilt or reused), until a cache in go-text
-  fills up — about 45 MB with the bundled fonts. Fyne drops its own faces, shapes and
-  parsed fonts on a theme change, but the text shaper keeps a font of its own for every
-  parse it has ever been given, and go-text gives no way to clear that cache
-  (`SetFontCacheSize` can only raise its 32-entry minimum). So each theme change leaves
-  the parse Fyne just dropped alive in there. Fixed upstream rather than worked around
-  here: reported with a six-line reproduction as
-  [fyne-io/fyne#6736](https://github.com/fyne-io/fyne/issues/6736), and
-  [#6620](https://github.com/fyne-io/fyne/pull/6620) gives the shaper a fresh instance
-  when the font cache is cleared, which releases the old theme's fonts without changing
-  what Fyne clears. That is in `v2.8.5` and later; the release this build links against
-  still has it. The real cure is a way to drop that cache in go-text itself.
+- **Switching the theme repeatedly used to cost memory**, about 1.5 MB a switch up to
+  a 45 MB plateau: Fyne drops its own faces, shapes and parsed fonts on a theme change,
+  but the text shaper keeps a font of its own for every parse it has ever been handed,
+  and go-text gives no way to clear that cache. Reported with a six-line reproduction
+  as [fyne-io/fyne#6736](https://github.com/fyne-io/fyne/issues/6736); fixed upstream by
+  [#6620](https://github.com/fyne-io/fyne/pull/6620) (a fresh shaper when the font cache
+  is cleared) and by emptying the glyph atlas with it. Gaze links against that fix: the
+  requirement is a pseudo-version of `release/v2.8.x`, which carries it ahead of the
+  `v2.8.5` release, and `go.mod` says so. Measured here: 20 theme switches now grow the
+  heap by under 0.2 MB.
 
 ## Changes
 

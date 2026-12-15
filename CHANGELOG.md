@@ -11,6 +11,36 @@ Releases are published on the
 
 Nothing yet.
 
+## [1.18.0] - 2026-12-15
+
+Reload, and two memory leaks that turned out to be one bug each.
+
+### Added
+
+- **Reload from Disk** (`Ctrl+R`, File menu) reads the buffer's file again, keeping the
+  tab and the caret's line, and clears the undo history because it belongs to text that
+  is gone. A buffer with unsaved changes asks first. The "changed on disk" prompt shown
+  by Save now offers it directly, next to Overwrite and Cancel, so the usual answer to
+  that question ("show me what the other program wrote") no longer means cancelling.
+
+### Fixed
+
+- **Switching tabs leaked about 3 KB a switch.** Every switch rebuilt the tab chips;
+  each rebuild threw away a widget whose renderer Fyne keeps for as long as the process
+  runs. A switch now repaints the chips it has. Measured: 2000 switches grew the heap by
+  6.7 MB before, by nothing after.
+- **Switching the theme leaked about 4 MB a switch.** Fyne clears its font caches on a
+  theme change and re-parses, and the text shaper (go-text) keeps a font of its own for
+  every parse it is handed: one leak report and one upstream fix later, `go.mod` links a
+  `release/v2.8.x` commit that carries the fix ahead of `v2.8.5`. Measured: 30 switches
+  grew the heap by 132 MB before, by under 0.2 MB after.
+- **A click beside the line numbers left a range selected.** Anywhere left of the first
+  character counted as a click on the numbers. Only the numbers' own box selects a line
+  now; the padding and the gap beside them put the caret at the start of the line.
+- **The caret's line is drawn as a band** across the editor, and its number is the bright
+  one, so the line being edited is the one that stands out. The other numbers are faded
+  further than before.
+
 ## [1.17.1] - 2026-12-14
 
 The caret and the gutter, after a day of looking at them.
