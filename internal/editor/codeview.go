@@ -127,6 +127,7 @@ type codeView struct {
 	// brushes are the boxes drawn behind a matched bracket pair, and the match is
 	// cached on the caret and the edit count because repainting asks every time.
 	brushes [2]*canvas.Rectangle
+	lineHL  *canvas.Rectangle
 	// marks are the document rows that hold a search match, drawn as ticks along
 	// the scrollbar while the find bar is open.
 	marks     []int
@@ -165,6 +166,8 @@ func newCodeView(ed *Editor) *codeView {
 		v.brushes[i].CornerRadius = 2
 		v.brushes[i].Hide()
 	}
+	v.lineHL = canvas.NewRectangle(color.Transparent)
+	v.lineHL.Hide()
 	v.markColor = color.NRGBAModel.Convert(theme.Color(theme.ColorNamePrimary)).(color.NRGBA)
 	v.track = canvas.NewRectangle(theme.Color(theme.ColorNameScrollBarBackground))
 	v.track.CornerRadius = 2
@@ -281,7 +284,9 @@ func (v *codeView) textX() float32 { return v.inset() + v.gutterWidth() }
 // overNumbers reports whether x is in the line-number column. A click there selects the
 // line rather than placing the caret between two characters.
 func (v *codeView) overNumbers(x float32) bool {
-	return v.gutterWidth() > 0 && x < v.textX()
+	// Only the numbers' own box, not the padding and the gap beside it: a click
+	// there is a click at the start of the line, not a request to select it.
+	return v.gutterWidth() > 0 && x >= v.inset() && x < v.inset()+v.gutterWidth()-gutterGap
 }
 
 // barWidth is the width of the scrollbar gutter.
@@ -635,16 +640,26 @@ func (v *codeView) lineLen(row int) int {
 
 // clampPos keeps a position inside the document.
 func (v *codeView) clampPos(p pos) pos {
+	return clampPosTo(v.doc, p)
+}
+
+// clampPosTo keeps a position inside a document, for callers that have the
+// document but not the view.
+func clampPosTo(doc *Document, p pos) pos {
+	lines := 1
+	if doc != nil {
+		lines = doc.LineCount()
+	}
 	if p.row < 0 {
 		p.row = 0
 	}
-	if p.row >= v.docLines() {
-		p.row = v.docLines() - 1
+	if p.row >= lines {
+		p.row = lines - 1
 	}
 	if p.col < 0 {
 		p.col = 0
 	}
-	if n := v.lineLen(p.row); p.col > n {
+	if n := utf8Count(doc.LineText(p.row)); p.col > n {
 		p.col = n
 	}
 	return p
@@ -1620,6 +1635,10 @@ func (v *codeView) Tapped(ev *fyne.PointEvent) {
 		v.selectLine(v.rowAtPoint(ev.Position), false)
 		return
 	}
+	if ev.Position.X < v.textX() {
+		v.setCaret(pos{row: v.rowAtPoint(ev.Position), col: 0})
+		return
+	}
 	v.setCaret(v.posAtPoint(ev.Position))
 }
 
@@ -1710,6 +1729,10 @@ func (v *codeView) MouseDown(ev *desktop.MouseEvent) {
 		return
 	}
 	v.dragLines = false
+	if ev.Position.X < v.textX() {
+		v.setCaret(pos{row: v.rowAtPoint(ev.Position), col: 0})
+		return
+	}
 	v.setCaret(v.posAtPoint(ev.Position))
 }
 
@@ -1818,6 +1841,13 @@ func (r *codeRenderer) Refresh() {
 	v := r.v
 	v.bg.FillColor = th.Color(theme.ColorNameInputBackground, variant)
 	v.caretRect.FillColor = th.Color(theme.ColorNamePrimary, variant)
+	// A neutral wash rather than a colour: 4% of the text colour over the page.
+	band := color.NRGBAModel.Convert(th.Color(theme.ColorNameForeground, variant)).(color.NRGBA)
+	band.A = 0x0a
+	if variant == theme.VariantDark {
+		band.A = 0x0c
+	}
+	v.lineHL.FillColor = band
 	v.track.FillColor = th.Color(theme.ColorNameScrollBarBackground, variant)
 	v.thumb.FillColor = th.Color(theme.ColorNameScrollBar, variant)
 	mark := color.NRGBAModel.Convert(th.Color(theme.ColorNamePrimary, variant)).(color.NRGBA)
@@ -1891,7 +1921,7 @@ func (v *codeView) segText(row, k int) *canvas.Text {
 func (r *codeRenderer) rebuildObjects() {
 	v := r.v
 	r.objects = r.objects[:0]
-	r.objects = append(r.objects, v.bg)
+	r.objects = append(r.objects, v.bg, v.lineHL)
 	for _, t := range v.numTexts {
 		r.objects = append(r.objects, t)
 	}
@@ -2034,6 +2064,7 @@ func (r *codeRenderer) sync() {
 
 	r.syncSelection(vis, lineH, charW, textX)
 	r.syncBrackets(lineH, charW, textX)
+	r.syncCurrentLine(lineH)
 	r.syncCaret(lineH, charW, textX)
 
 	// Scrollbar.
@@ -2185,6 +2216,23 @@ func (r *codeRenderer) syncSelection(vis int, lineH, charW, textX float32) {
 		rect.Move(fyne.NewPos(x, r.v.inset()+float32(i)*lineH))
 		rect.Resize(fyne.NewSize(float32(endCell-startCell)*charW, lineH))
 	}
+}
+
+// syncCurrentLine tints the row the caret is on, so the line being edited is the
+// one that stands out. It is drawn after the text and before the caret, so it does
+// not hide a selection or a search mark.
+func (r *codeRenderer) syncCurrentLine(lineH float32) {
+	v := r.v
+	g := v.caretRow()
+	if g < v.topRow || g >= v.topRow+v.visibleLines() {
+		v.lineHL.Hide()
+		return
+	}
+	y := v.inset() + float32(g-v.topRow)*lineH
+	right := v.Size().Width - v.barWidth()
+	v.lineHL.Move(fyne.NewPos(v.inset(), y))
+	v.lineHL.Resize(fyne.NewSize(right-v.inset(), lineH))
+	v.lineHL.Show()
 }
 
 // syncCaret draws the caret block.
