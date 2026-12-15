@@ -3,7 +3,7 @@ module gaze
 go 1.23.0
 
 require (
-	fyne.io/fyne/v2 v2.8.4
+	fyne.io/fyne/v2 v2.8.5-0.20261212171732-2428cfd0776c
 	golang.org/x/sys v0.30.0
 	golang.org/x/text v0.22.0
 )
