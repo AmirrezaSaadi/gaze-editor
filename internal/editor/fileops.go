@@ -153,6 +153,8 @@ func (e *Editor) reportTooLarge(name string, size int64) {
 // reportOpenError surfaces a failed open, naming the size limit when that is what
 // went wrong.
 func (e *Editor) reportOpenError(err error, name string) {
+	// A read that failed leaves nothing to replace either.
+	e.reloadTab = -1
 	if errors.Is(err, errTooLarge) {
 		e.reportTooLarge(name, 0)
 		return

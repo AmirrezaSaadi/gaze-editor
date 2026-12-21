@@ -86,11 +86,15 @@ func (e *Editor) startOpen(path string, mode openMode, after func()) {
 		}
 		return
 	}
+	// An ordinary open adds a tab. A reload is the only thing that replaces one, and
+	// it sets the target itself, so nothing it left behind can be applied here.
+	e.reloadTab = -1
 	e.loadPath(path, mode, after)
 }
 
 // loadPath reads a file into a document, whether or not it is already open: the
-// caller has decided that this read should happen.
+// caller has decided that this read should happen. It replaces the tab named by
+// reloadTab and, when that is -1, hands the document to an open, which adds one.
 func (e *Editor) loadPath(path string, mode openMode, after func()) {
 	name := filepath.Base(path)
 	seq := e.loadSeq.Add(1) // any load still in flight is now stale
@@ -201,13 +205,18 @@ func (e *Editor) prepare(st *loadState, doc *Document) docIndex {
 func (e *Editor) deliver(st *loadState, path string, doc *Document, eol, enc string, err error, mode openMode, ix docIndex, after func()) {
 	fyne.Do(func() {
 		e.end(st)
+		// A read that does not land must not leave a reload target behind: the next
+		// open would otherwise replace a tab instead of adding one.
 		if e.loadSeq.Load() != st.seq {
+			e.reloadTab = -1
 			return
 		}
 		if errors.Is(err, errLoadAbandoned) {
+			e.reloadTab = -1
 			return
 		}
 		if err != nil {
+			e.reloadTab = -1
 			e.reportOpenError(err, st.name)
 			return
 		}

@@ -296,3 +296,31 @@ func TestCurrentLineNumberStandsOut(t *testing.T) {
 		t.Fatalf("dim alpha %#x is not below bright alpha %#x", v.numDim.A, v.numBright.A)
 	}
 }
+
+// A reload that fails - the file was deleted, say - must not leave the reload
+// pointing at a tab: the next file opened would replace that buffer instead of
+// getting a tab of its own.
+func TestFailedReloadLeavesNoTargetBehind(t *testing.T) {
+	e := newTestEditor(t)
+	gone := writeFile(t, "gone.txt", "one\n")
+	openFile(t, e, gone)
+	if err := os.Remove(gone); err != nil {
+		t.Fatal(err)
+	}
+
+	e.ReloadFile() // fails: there is nothing there to read
+	waitFor(t, "the failed reload", func() bool { return e.reloadTab == -1 })
+
+	other := writeFile(t, "other.txt", "two\n")
+	openFile(t, e, other)
+
+	if n := e.TabCount(); n != 2 {
+		t.Fatalf("tabs = %d, want 2: the open after a failed reload should add a tab", n)
+	}
+	if got := e.text(); got != "two\n" {
+		t.Fatalf("the active buffer = %q, want the newly opened file", got)
+	}
+	if got := e.TabPaths()[0]; got != gone {
+		t.Fatalf("tab 0 = %q, want the buffer with the deleted file", got)
+	}
+}
