@@ -1,5 +1,3 @@
-fyne.io/fyne/v2 v2.8.4 h1:ItZvWxeSafIjAbd/6sOf1E5aKrI+FaHQU4zxYOv8IBI=
-fyne.io/fyne/v2 v2.8.4/go.mod h1:kmfyJRefPv3Eh4673sdOdPFPRTZygrWl/9lHmCWK/Rc=
 fyne.io/fyne/v2 v2.8.5-0.20261212171732-2428cfd0776c h1:jqCipi4hg15BtEQ3YYMLnc3ZYagDEWxD/FLdzgEq6rY=
 fyne.io/fyne/v2 v2.8.5-0.20261212171732-2428cfd0776c/go.mod h1:kmfyJRefPv3Eh4673sdOdPFPRTZygrWl/9lHmCWK/Rc=
 fyne.io/systray v1.12.3-0.20260810170012-af4e8e793ec4 h1:149/+Wa5EsLLXfyj2pdTmvnQf2VIlgCIwSjcCTHYhIo=

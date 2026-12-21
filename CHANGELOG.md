@@ -11,6 +11,17 @@ Releases are published on the
 
 Nothing yet.
 
+## [1.18.1] - 2026-12-22
+
+### Fixed
+
+- **A failed reload could swallow the next open.** Reload points the next install at
+  the tab it is replacing; when the read failed (the file had been deleted, say) the
+  pointer stayed set, and the next file opened replaced that buffer instead of getting
+  a tab. Every failure path clears it now, and an ordinary open clears it too.
+- **`go.sum` was not tidy** after pinning the Fyne font-cache fix: two stale lines for
+  the previous version remained, which failed the CI tidy check.
+
 ## [1.18.0] - 2026-12-15
 
 Reload, and two memory leaks that turned out to be one bug each.
