@@ -11,6 +11,36 @@ Releases are published on the
 
 Nothing yet.
 
+## [1.19.0] - 2026-12-22
+
+Two ways to reach a file or a command without hunting through the menus.
+
+### Added
+
+- **Command palette** (`Ctrl+Shift+P`) lists every menu action by name and runs the
+  one Enter lands on, with the shortcut the menu shows beside it. The rows are read
+  from the window's menu bar, so a command added to a menu is in the palette without a
+  second list to keep in step; the language list is flattened from its submenu
+  (`Language: Go`) and Open Recent is left out, since Quick Open is where files are
+  searched for.
+- **Find in Files** (`Ctrl+Shift+F`) searches the folder the sidebar shows - or the
+  edited file's folder when it shows none - and lists every matching line as
+  `file:line   text`, filling in as the walk finds them. Match case and regex work as
+  they do in the find bar; here `^` and `$` mean the start and end of a line, which
+  is what they mean to someone searching a tree. Choosing a line opens the file at
+  that line and column. Hidden entries, binary files and files over 8 MiB are
+  skipped, the list stops at 2000 lines, and a new search or closing the dialog
+  abandons the one in flight.
+
+### Changed
+
+- Quick Open and the command palette are the same field over a list, so they cannot
+  drift apart: one ranking, one set of keys, one dialog.
+
+### Fixed
+
+- Escape now closes the Find in Files dialog, the same as the other two fields.
+
 ## [1.18.1] - 2026-12-22
 
 ### Fixed

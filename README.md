@@ -64,6 +64,11 @@ day-to-day features you actually reach for — no plugin system, no bloat.
   highlight, `Enter` opens it — an open file is switched to rather than read again —
   and `Esc` or *Close* puts the keyboard back in the text. With nothing typed the list
   keeps tab order and then recent order
+- **Command palette** — `Ctrl+Shift+P` lists every menu action by name and runs the
+  one Enter lands on, with the shortcut the menu shows beside it. The rows are read
+  from the menu bar itself, so a command added to a menu appears in the palette
+  without a second list to keep in step; the language list is flattened from its
+  submenu (`Language: Go`)
 - **Files sidebar** — `Ctrl+B` (or the toolbar button) opens a tree of one folder
   beside the text. The header names it and carries two buttons: open another folder
   (it is remembered for next time) and read this one again. Clicking a folder opens
@@ -78,6 +83,14 @@ day-to-day features you actually reach for — no plugin system, no bloat.
   works across a whole large file, not just the visible window, and while the bar
   is open the scrollbar carries a tick per matching line, so you can see where a
   query lives in the file without jumping through it
+- **Find in Files** — `Ctrl+Shift+F` searches the folder the sidebar shows (or the
+  edited file's folder when there is none) and lists every matching line as
+  `file:line   text`, filling in as the walk finds them. Match case and regex work
+  as they do in the find bar; here `^` and `$` mean the start and end of a *line*,
+  which is what they mean to someone searching a tree. Choosing a line opens the
+  file at that line and column. Hidden entries, binary files and files over 8 MiB
+  are skipped, the list stops at 2000 lines, and a new search or closing the dialog
+  abandons the one in flight
 - **Line numbers** — a gutter on the left, as wide as the longest number in the file,
   with the line the caret sits on drawn brighter than the rest. Clicking a number picks
   that whole line and dragging down the numbers picks several; a soft-wrapped line is
@@ -151,6 +164,9 @@ git diff | gaze           # piped stdin is loaded automatically
 | New / Open / Save          | `Ctrl+N` / `Ctrl+O` / `Ctrl+S`          |
 | Save As                    | `Ctrl+Shift+S`                          |
 | Find & replace             | `Ctrl+F`                                |
+| Find in Files              | `Ctrl+Shift+F`                          |
+| Quick Open                 | `Ctrl+P`                                |
+| Command palette            | `Ctrl+Shift+P`                          |
 | Find history               | `Alt+Up` / `Alt+Down`                   |
 | Go to line                 | `Ctrl+G`                                |
 | Close find bar             | `Esc`                                   |
