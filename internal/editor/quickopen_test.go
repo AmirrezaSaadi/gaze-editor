@@ -15,21 +15,21 @@ import (
 // order.
 func TestQuickRankOrdersMatches(t *testing.T) {
 	cases := []struct {
-		item  quickItem
+		item  pickRow
 		query string
 		want  int
 	}{
-		{quickItem{label: "main.go", detail: "~/src/app"}, "main", 0},
-		{quickItem{label: "app.go", detail: "~/src/gaze-editor"}, "gaze", 1},
-		{quickItem{label: "domain.go", detail: "~/src/app"}, "main", 2},
-		{quickItem{label: "notes.txt", detail: "~/src/notmain"}, "main", 3},
-		{quickItem{label: "gaze.txt", detail: "~/x"}, "gz", 4},
-		{quickItem{label: "gate.txt", detail: "~/x"}, "zzz", -1},
-		{quickItem{label: "anything", detail: ""}, "", 0},
+		{pickRow{label: "main.go", detail: "~/src/app"}, "main", 0},
+		{pickRow{label: "app.go", detail: "~/src/gaze-editor"}, "gaze", 1},
+		{pickRow{label: "domain.go", detail: "~/src/app"}, "main", 2},
+		{pickRow{label: "notes.txt", detail: "~/src/notmain"}, "main", 3},
+		{pickRow{label: "gaze.txt", detail: "~/x"}, "gz", 4},
+		{pickRow{label: "gate.txt", detail: "~/x"}, "zzz", -1},
+		{pickRow{label: "anything", detail: ""}, "", 0},
 	}
 	for _, c := range cases {
-		if got := quickRank(c.item, c.query); got != c.want {
-			t.Errorf("quickRank(%q, %q) = %d, want %d", c.item.label, c.query, got, c.want)
+		if got := pickRank(c.item, c.query); got != c.want {
+			t.Errorf("pickRank(%q, %q) = %d, want %d", c.item.label, c.query, got, c.want)
 		}
 	}
 }
@@ -44,7 +44,7 @@ func TestQuickItemsListBuffersThenRecentFiles(t *testing.T) {
 	e.addRecent(filepath.Join(dir, "one.txt")) // open already: not repeated
 	e.addRecent(filepath.Join(dir, "two.txt"))
 
-	items := e.quickItems()
+	items := e.quickRows()
 	if len(items) != 2 {
 		t.Fatalf("%d items, want 2: %+v", len(items), items)
 	}
@@ -65,20 +65,20 @@ func TestQuickOpenOpensTheFirstMatch(t *testing.T) {
 	e.addRecent(filepath.Join(dir, "beta.txt"))
 
 	e.QuickOpen()
-	if e.quickDialog == nil || e.quickEntry == nil {
+	if e.quick.dialog == nil || e.quick.entry == nil {
 		t.Fatal("Quick Open did not open")
 	}
 	// The empty untitled buffer the editor starts with, then the two recents.
-	if got, want := len(e.quickShown), 3; got != want {
+	if got, want := len(e.quick.shown), 3; got != want {
 		t.Fatalf("%d rows before typing, want %d", got, want)
 	}
-	e.quickEntry.SetText("beta")
-	if got, want := len(e.quickShown), 1; got != want {
+	e.quick.entry.SetText("beta")
+	if got, want := len(e.quick.shown), 1; got != want {
 		t.Fatalf("%d rows for \"beta\", want %d", got, want)
 	}
-	e.quickAccept()
+	e.quick.accept()
 
-	if e.quickDialog != nil {
+	if e.quick.dialog != nil {
 		t.Fatal("the field stayed up after opening a file")
 	}
 	if got := bufferText(e); got != "beta.txt\n" {
@@ -97,18 +97,18 @@ func TestQuickOpenWithNoMatch(t *testing.T) {
 	e.addRecent(filepath.Join(dir, "alpha.txt"))
 
 	e.QuickOpen()
-	e.quickEntry.SetText("zzzz")
-	if len(e.quickShown) != 0 {
-		t.Fatalf("rows = %d for a query that matches nothing", len(e.quickShown))
+	e.quick.entry.SetText("zzzz")
+	if len(e.quick.shown) != 0 {
+		t.Fatalf("rows = %d for a query that matches nothing", len(e.quick.shown))
 	}
-	e.quickAccept()
-	if e.quickDialog == nil {
+	e.quick.accept()
+	if e.quick.dialog == nil {
 		t.Fatal("the field closed itself on an empty list")
 	}
 	if got := bufferText(e); got != "" {
 		t.Fatalf("buffer = %q, want it untouched", got)
 	}
-	e.QuickClose()
+	e.quick.close()
 }
 
 // Choosing an open buffer switches to its tab instead of reading the file again.
@@ -120,8 +120,8 @@ func TestQuickOpenSwitchesToAnOpenBuffer(t *testing.T) {
 	e.OpenPath(filepath.Join(dir, "two.txt"))
 
 	e.QuickOpen()
-	e.quickEntry.SetText("one")
-	e.quickAccept()
+	e.quick.entry.SetText("one")
+	e.quick.accept()
 	if got := bufferText(e); got != "one.txt\n" {
 		t.Fatalf("buffer = %q after choosing one.txt", got)
 	}
@@ -134,9 +134,9 @@ func TestQuickOpenSwitchesToAnOpenBuffer(t *testing.T) {
 func TestQuickOpenCloses(t *testing.T) {
 	e := newTestEditor(t)
 	e.QuickOpen()
-	e.win.Canvas().Focus(e.quickEntry)
-	e.QuickClose()
-	if e.quickDialog != nil || e.quickEntry != nil || e.quickList != nil {
+	e.win.Canvas().Focus(e.quick.entry)
+	e.quick.close()
+	if e.quick.dialog != nil || e.quick.entry != nil || e.quick.list != nil {
 		t.Fatal("the field was not forgotten")
 	}
 	if f := e.win.Canvas().Focused(); f != e.code {
@@ -160,26 +160,26 @@ func TestQuickOpenArrowKeys(t *testing.T) {
 
 	e.QuickOpen()
 	// The untitled buffer the editor starts with, then the recents newest first.
-	if got := len(e.quickShown); got != 4 {
+	if got := len(e.quick.shown); got != 4 {
 		t.Fatalf("%d rows, want 4", got)
 	}
-	if e.quickSel != 0 {
-		t.Fatalf("highlight starts at %d", e.quickSel)
+	if e.quick.sel != 0 {
+		t.Fatalf("highlight starts at %d", e.quick.sel)
 	}
-	e.quickEntry.TypedKey(&fyne.KeyEvent{Name: fyne.KeyDown})
-	if e.quickSel != 1 {
-		t.Fatalf("highlight = %d after Down, want 1", e.quickSel)
+	e.quick.entry.TypedKey(&fyne.KeyEvent{Name: fyne.KeyDown})
+	if e.quick.sel != 1 {
+		t.Fatalf("highlight = %d after Down, want 1", e.quick.sel)
 	}
-	e.quickEntry.TypedKey(&fyne.KeyEvent{Name: fyne.KeyUp})
-	if e.quickSel != 0 {
-		t.Fatalf("highlight = %d after Up, want 0", e.quickSel)
+	e.quick.entry.TypedKey(&fyne.KeyEvent{Name: fyne.KeyUp})
+	if e.quick.sel != 0 {
+		t.Fatalf("highlight = %d after Up, want 0", e.quick.sel)
 	}
-	e.quickEntry.TypedKey(&fyne.KeyEvent{Name: fyne.KeyUp}) // wraps round to the last row
-	if e.quickSel != 3 {
-		t.Fatalf("highlight = %d after Up at the top, want 3", e.quickSel)
+	e.quick.entry.TypedKey(&fyne.KeyEvent{Name: fyne.KeyUp}) // wraps round to the last row
+	if e.quick.sel != 3 {
+		t.Fatalf("highlight = %d after Up at the top, want 3", e.quick.sel)
 	}
-	e.quickEntry.TypedKey(&fyne.KeyEvent{Name: fyne.KeyEnter})
-	if e.quickDialog != nil {
+	e.quick.entry.TypedKey(&fyne.KeyEvent{Name: fyne.KeyEnter})
+	if e.quick.dialog != nil {
 		t.Fatal("Enter did not close the field")
 	}
 	if got := bufferText(e); got != "alpha.txt\n" {
@@ -197,14 +197,14 @@ func TestQuickOpenClickKeepsTheArrows(t *testing.T) {
 	e.addRecent(filepath.Join(dir, "b.txt"))
 	e.QuickOpen()
 
-	e.quickEntry.MouseDown(&desktop.MouseEvent{}) // what a click on the field does
+	e.quick.entry.MouseDown(&desktop.MouseEvent{}) // what a click on the field does
 	f, ok := e.win.Canvas().Focused().(*quickEntry)
-	if !ok || f != e.quickEntry {
+	if !ok || f != e.quick.entry {
 		t.Fatalf("focused = %T after a click, want the field", e.win.Canvas().Focused())
 	}
 	f.TypedKey(&fyne.KeyEvent{Name: fyne.KeyDown})
-	if e.quickSel != 1 {
-		t.Fatalf("highlight = %d after Down from a clicked field, want 1", e.quickSel)
+	if e.quick.sel != 1 {
+		t.Fatalf("highlight = %d after Down from a clicked field, want 1", e.quick.sel)
 	}
 }
 
@@ -212,11 +212,11 @@ func TestQuickOpenClickKeepsTheArrows(t *testing.T) {
 func TestQuickOpenEscape(t *testing.T) {
 	e := newTestEditor(t)
 	e.QuickOpen()
-	if e.quickDialog == nil {
+	if e.quick.dialog == nil {
 		t.Fatal("Quick Open did not open")
 	}
 	e.escape() // what the canvas Escape shortcut runs
-	if e.quickDialog != nil {
+	if e.quick.dialog != nil {
 		t.Fatal("Escape did not close the field")
 	}
 	if f := e.win.Canvas().Focused(); f != e.code {

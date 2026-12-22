@@ -101,13 +101,10 @@ type Editor struct {
 	dirCache   map[string][]filesEntry
 	mainPane   *fyne.Container
 
-	// quickDialog is the open Quick Open field, if any, with the widgets inside it,
-	// the rows it is showing and the one Enter would take.
-	quickDialog *dialog.CustomDialog
-	quickEntry  *quickEntry
-	quickList   *widget.List
-	quickShown  []quickItem
-	quickSel    int
+	// quick is the Quick Open field (Ctrl+P) and palette the command palette
+	// (Ctrl+Shift+P): the same field over a list, over different rows.
+	quick   picker
+	palette picker
 
 	// restoreQueue holds the files of the previous session still to reopen, and
 	// restoreActive which of them was being edited.
@@ -731,8 +728,12 @@ func (e *Editor) setStatus(s string) {
 // otherwise. Forcing focus back to the editor on every Esc would steal the keystroke
 // from dialogs and from the find bar's own fields.
 func (e *Editor) escape() {
-	if e.quickDialog != nil {
-		e.QuickClose()
+	if e.quick.dialog != nil {
+		e.quick.close()
+		return
+	}
+	if e.palette.dialog != nil {
+		e.palette.close()
 		return
 	}
 	if e.findBar == nil || !e.findBar.Visible() {
