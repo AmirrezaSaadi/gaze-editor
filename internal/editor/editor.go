@@ -106,6 +106,19 @@ type Editor struct {
 	quick   picker
 	palette picker
 
+	// searchDialog is the Find in Files field, if any, with the widgets inside it
+	// and the lines found so far. searchSeq numbers searches, so a walk whose
+	// results are no longer wanted stops.
+	searchDialog   *dialog.CustomDialog
+	searchEntry    *widget.Entry
+	searchList     *widget.List
+	searchStatus   *widget.Label
+	searchCase     *widget.Check
+	searchRegex    *widget.Check
+	searchHits     []searchHit
+	searchRootPath string
+	searchSeq      atomic.Uint64
+
 	// restoreQueue holds the files of the previous session still to reopen, and
 	// restoreActive which of them was being edited.
 	restoreQueue  []string
@@ -472,6 +485,7 @@ func (e *Editor) buildMenus() {
 		accel("Select All", fyne.KeyA, fyne.KeyModifierControl, e.SelectAll),
 		fyne.NewMenuItemSeparator(),
 		accel("Find & Replace…", fyne.KeyF, fyne.KeyModifierControl, e.ShowFind),
+		accel("Find in Files…", fyne.KeyF, fyne.KeyModifierControl|fyne.KeyModifierShift, e.FindInFiles),
 		accel("Go to Line…", fyne.KeyG, fyne.KeyModifierControl, e.GoToLine),
 		fyne.NewMenuItemSeparator(),
 		accel("Indent", fyne.KeyRightBracket, fyne.KeyModifierControl, e.IndentLine),
@@ -735,6 +749,10 @@ func (e *Editor) escape() {
 	}
 	if e.palette.dialog != nil {
 		e.palette.close()
+		return
+	}
+	if e.searchDialog != nil {
+		e.closeFileSearch()
 		return
 	}
 	if e.findBar == nil || !e.findBar.Visible() {
