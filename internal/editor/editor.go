@@ -449,6 +449,7 @@ func (e *Editor) buildMenus() {
 		accel("Open…", fyne.KeyO, fyne.KeyModifierControl, e.OpenFile),
 		&fyne.MenuItem{Label: "Open Recent", ChildMenu: e.recentMenu},
 		accel("Quick Open...", fyne.KeyP, fyne.KeyModifierControl, e.QuickOpen),
+		accel("Command Palette...", fyne.KeyP, fyne.KeyModifierControl|fyne.KeyModifierShift, e.CommandPalette),
 		fyne.NewMenuItemSeparator(),
 		accel("Save", fyne.KeyS, fyne.KeyModifierControl, e.SaveFile),
 		accel("Save As…", fyne.KeyS, fyne.KeyModifierControl|fyne.KeyModifierShift, e.SaveAsFile),
