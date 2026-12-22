@@ -47,12 +47,27 @@ func startSensitive(expr string) bool {
 // newMatcher compiles a matcher for query. Regex syntax errors are returned so
 // the caller can surface them without touching the buffer.
 func newMatcher(query string, regex, matchCase bool) (*matcher, error) {
+	return newMatcherMode(query, regex, matchCase, false)
+}
+
+// newLineMatcher is newMatcher for a search over whole files, where a pattern's ^
+// and $ mean the start and end of a line: in a buffer they mean the start and end
+// of the one text the user is looking at, which in a file search would be the whole
+// file and match almost nothing.
+func newLineMatcher(query string, regex, matchCase bool) (*matcher, error) {
+	return newMatcherMode(query, regex, matchCase, true)
+}
+
+func newMatcherMode(query string, regex, matchCase, multiline bool) (*matcher, error) {
 	m := &matcher{query: query, literal: !regex, matchCase: matchCase}
 	if !regex {
 		return m, nil
 	}
 	m.anchored = startSensitive(query)
 	expr := query
+	if multiline {
+		expr = "(?m)" + expr
+	}
 	if !matchCase {
 		expr = "(?i)" + expr
 	}
