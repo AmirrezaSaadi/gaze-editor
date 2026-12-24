@@ -10,7 +10,7 @@ day-to-day features you actually reach for — no plugin system, no bloat.
 
 | Light theme | Dark theme |
 | :---: | :---: |
-| [![Gaze editing a file in the light theme](screenshots/light.png)](screenshots/light.png) | [![Gaze editing a file in the dark theme](screenshots/dark.png)](screenshots/dark.png) |
+| [![Gaze editing a Go file in the light theme: tabs, folder tree, line numbers and highlighting](screenshots/light.png)](screenshots/light.png) | [![Gaze editing a Go file in the dark theme: tabs, folder tree, line numbers and highlighting](screenshots/dark.png)](screenshots/dark.png) |
 
 ## Features
 
@@ -25,9 +25,6 @@ day-to-day features you actually reach for — no plugin system, no bloat.
   comments, numbers and a few line patterns. More can be installed from inside
   the editor (*View → Languages…*), and a definition is just a JSON file
 - **One editing surface for every file size** — the text lives in a 64 KB page
-  store with a block-indexed line table, and Gaze draws the lines on screen
-  itself, so cost tracks the screen rather than the file. Wrap, selection,
-  - **One editing surface for every file size** — the text lives in a 64 KB page
   store with a block-indexed line table, and Gaze draws the lines on screen
   itself, so cost tracks the screen rather than the file. Wrap, selection,
   undo, find/replace across the whole file, crash recovery and saving behave
