@@ -34,6 +34,8 @@ const (
 	// filesGripWidth is how wide the strip the pointer grabs to resize the panel is.
 	// The hairline it draws is one pixel of it.
 	filesGripWidth = 8
+	// filesIconSize is the box a tree row's icon is drawn in.
+	filesIconSize = 16
 	// filesPanelMinHeight keeps the tree's share of a small window sensible.
 	filesPanelMinHeight = 120
 	// filesMaxEntries caps what one directory contributes: a folder with a hundred
@@ -423,18 +425,47 @@ func (e *Editor) filesBranch(uid string) bool {
 	return uid == "" || strings.HasPrefix(uid, filesDirNode)
 }
 
-// filesCreate builds a row: a monospaced label, so names line up.
-func (e *Editor) filesCreate(bool) fyne.CanvasObject {
-	l := widget.NewLabel("")
-	l.TextStyle = fyne.TextStyle{Monospace: true}
-	l.Truncation = fyne.TextTruncateEllipsis
-	return l
+// newFilesRow builds one line of the tree: an icon for what the entry is, then
+// its monospaced name, so names line up whatever the icons are. It is a plain
+// container - the driver walks fyne.Container children by type, so wrapping it
+// in a named struct would render nothing - and filesUpdate finds the icon and
+// the label among its children.
+func newFilesRow() *fyne.Container {
+	icon := widget.NewIcon(filesIconResource(iconFile))
+	// A fixed box keeps the icon slightly smaller than a default inline icon, so a
+	// row is no taller than its text and the listing stays compact.
+	box := container.NewGridWrap(fyne.NewSize(filesIconSize, filesIconSize), icon)
+	label := widget.NewLabel("")
+	label.TextStyle = fyne.TextStyle{Monospace: true}
+	label.Truncation = fyne.TextTruncateEllipsis
+	// The label goes in the centre slot of a border: a label that ellipsises
+	// reports only the width of the ellipsis as its minimum, so in a plain row the
+	// icon would leave it no room to show a name.
+	return container.NewBorder(nil, nil, box, nil, label)
 }
 
-// filesUpdate fills a row in.
+// filesCreate builds a row.
+func (e *Editor) filesCreate(bool) fyne.CanvasObject { return newFilesRow() }
+
+// filesUpdate fills a row in: the icon follows what the entry is, the name its
+// own.
 func (e *Editor) filesUpdate(uid string, _ bool, obj fyne.CanvasObject) {
-	if l, ok := obj.(*widget.Label); ok {
-		l.SetText(e.filesLabel(uid))
+	row, ok := obj.(*fyne.Container)
+	if !ok {
+		return
+	}
+	for _, child := range row.Objects {
+		switch c := child.(type) {
+		case *fyne.Container:
+			// the icon's box
+			for _, inner := range c.Objects {
+				if ic, ok := inner.(*widget.Icon); ok {
+					ic.SetResource(filesIconResource(filesIconKind(uid)))
+				}
+			}
+		case *widget.Label:
+			c.SetText(e.filesLabel(uid))
+		}
 	}
 }
 

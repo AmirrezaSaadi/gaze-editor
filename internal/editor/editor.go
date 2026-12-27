@@ -1098,6 +1098,7 @@ func (e *Editor) syncTheme() {
 		e.code.Refresh() // the syntax palette is chosen from the theme, not the size
 	}
 	e.refreshTabs()
+	e.refreshFiles()
 	e.updateInfo()
 	e.setStatus("theme: " + e.themes.Current())
 }
