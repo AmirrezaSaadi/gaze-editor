@@ -313,3 +313,29 @@ func dragBy(dx float32) *fyne.DragEvent {
 	ev.Dragged = fyne.NewDelta(dx, 0)
 	return ev
 }
+
+// The grip draws a hairline down the panel's edge and lights up in the accent
+// colour while the pointer is over it, so it reads as something to drag.
+func TestFilesGripIsVisibleAndHighlights(t *testing.T) {
+	e := newTestEditor(t)
+	e.win.Resize(fyne.NewSize(900, 650))
+	e.win.Content().Resize(fyne.NewSize(900, 650))
+	e.SetFiles(true)
+
+	g := e.filesPanel.grip
+	r := test.WidgetRenderer(g).(*filesGripRenderer)
+	r.Layout(fyne.NewSize(filesGripWidth, 500))
+	if r.line.Size().Height != 500 || r.line.Size().Width != 1 {
+		t.Fatalf("hairline %v, want 1x500", r.line.Size())
+	}
+	r.Refresh()
+	rest := r.line.FillColor
+	g.MouseIn(nil)
+	if r.line.FillColor == rest {
+		t.Fatal("the hairline did not change colour on hover")
+	}
+	g.MouseOut()
+	if r.line.FillColor != rest {
+		t.Fatal("the hairline stayed highlighted after the pointer left")
+	}
+}

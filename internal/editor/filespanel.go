@@ -33,7 +33,7 @@ const (
 	filesMaxWidth   = 480
 	// filesGripWidth is how wide the strip the pointer grabs to resize the panel is.
 	// The hairline it draws is one pixel of it.
-	filesGripWidth = 6
+	filesGripWidth = 8
 	// filesPanelMinHeight keeps the tree's share of a small window sensible.
 	filesPanelMinHeight = 120
 	// filesMaxEntries caps what one directory contributes: a folder with a hundred
@@ -159,12 +159,19 @@ type filesGripRenderer struct {
 	objects []fyne.CanvasObject
 }
 
-func (r *filesGripRenderer) Layout(fyne.Size) {}
+func (r *filesGripRenderer) Layout(size fyne.Size) {
+	r.line.Move(fyne.NewPos(0, 0))
+	r.line.Resize(fyne.NewSize(1, size.Height))
+}
 
 func (r *filesGripRenderer) MinSize() fyne.Size { return fyne.NewSize(1, filesPanelMinHeight) }
 
 func (r *filesGripRenderer) Refresh() {
-	r.line.FillColor = theme.Color(theme.ColorNameSeparator)
+	col := theme.Color(theme.ColorNameSeparator)
+	if r.grip.hovering || r.grip.dragging {
+		col = theme.Color(theme.ColorNamePrimary)
+	}
+	r.line.FillColor = col
 	r.line.Refresh()
 }
 
@@ -174,11 +181,11 @@ func (r *filesGripRenderer) Destroy() {}
 
 func (g *filesGrip) Cursor() desktop.Cursor { return desktop.HResizeCursor }
 
-func (g *filesGrip) MouseIn(*desktop.MouseEvent) { g.hovering = true }
+func (g *filesGrip) MouseIn(*desktop.MouseEvent) { g.hovering = true; g.Refresh() }
 
-func (g *filesGrip) MouseOut() { g.hovering = false }
+func (g *filesGrip) MouseOut() { g.hovering = false; g.Refresh() }
 
-func (g *filesGrip) MouseDown(*desktop.MouseEvent) { g.dragging = true }
+func (g *filesGrip) MouseDown(*desktop.MouseEvent) { g.dragging = true; g.Refresh() }
 
 func (g *filesGrip) Dragged(ev *fyne.DragEvent) {
 	if g.panel != nil {
@@ -188,7 +195,7 @@ func (g *filesGrip) Dragged(ev *fyne.DragEvent) {
 	}
 }
 
-func (g *filesGrip) DragEnd() { g.dragging = false }
+func (g *filesGrip) DragEnd() { g.dragging = false; g.Refresh() }
 
 // widthPref is the width the user last left the sidebar at.
 func (e *Editor) filesWidthPref() float32 {
