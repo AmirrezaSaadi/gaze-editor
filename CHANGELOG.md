@@ -11,6 +11,27 @@ Releases are published on the
 
 Nothing yet.
 
+## [1.21.0] - 2026-12-27
+
+### Added
+
+- **File-kind icons in the files sidebar.** Each row of the tree now has an icon: a
+  folder for directories, and for files one that shows what the file is - code, text,
+  data/config, shell script, image, table (CSV), build file (Makefile, Dockerfile,
+  CMake, .mk) or a plain document. Classification is by name first (Makefile,
+  Dockerfile, LICENSE, README) then by extension. The icons are Google Material Icons
+  (Apache-2.0, bundled under `internal/editor/icons/`), embedded as SVG and recoloured
+  from the active theme: folders take the accent colour, files the muted foreground, so
+  they match the light and dark themes and update when the theme is switched.
+
+### Fixed
+
+- **The sidebar's resize handle was invisible.** The 1px hairline at the panel's edge
+  was never laid out (the grip's renderer had an empty `Layout`), so the panel looked
+  bolted in place even though dragging worked. The line is now drawn along the full
+  height, the grab strip is 8 px wide, and the line turns the accent colour while the
+  pointer is over it or it is being dragged.
+
 ## [1.20.0] - 2026-12-27
 
 ### Added

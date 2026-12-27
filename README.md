@@ -75,10 +75,13 @@ day-to-day features you actually reach for — no plugin system, no bloat.
   (it is remembered for next time) and read this one again. Clicking a folder opens
   or closes it, clicking a file opens it in a tab; subdirectories come first, hidden
   names are left out, and a link to a folder is skipped so the tree cannot be walked
-  in circles. Drag the hairline at its edge to make it wider or narrower — anything
-  from 140 to 480 px, remembered. It starts hidden, and with no folder chosen it says
-  so and offers the button rather than guessing at a directory, the way an editor with
-  no project open does
+  in circles. Every row carries a small icon: folders in the accent colour, files by
+  what they are (code, text, config, shell, image, table, build file or plain
+  document). Drag the hairline at its edge to make it wider or narrower — the line
+  lights up in the accent colour under the pointer — anything from 140 to 480 px,
+  remembered. It starts hidden, and with no folder chosen it says so and offers the
+  button rather than guessing at a directory, the way an editor with no project open
+  does
 - **Find & replace** — next with wrap-around, match-case, **regex** (with `$1`
   capture groups), and a persisted **search history** (`Alt+Up` / `Alt+Down`);
   works across a whole large file, not just the visible window, and while the bar
@@ -195,6 +198,8 @@ Gaze/
     codeview.go           # the editing surface: drawing, caret, selection, undo
     encoding.go           # UTF-8/UTF-16 detection and byte-order marks
     text.go               # rune/offset/text helpers, line ops, EOL + indent
+    filespanel.go         # the folder tree, its rows, its resizable edge
+    filesicons.go         # file-kind icons for the tree (icons/*.svg, Material Icons)
     tooltip.go            # hover tooltips for toolbar/find-bar buttons
   internal/theme/theme.go # Light/Dark selection, font zoom, persistence
   Icon.png                # app icon, rendered from packaging/icon.svg
@@ -388,3 +393,6 @@ See [CHANGELOG.md](CHANGELOG.md) for what changed in each release.
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+The file-kind icons in `internal/editor/icons/` are Google Material Icons, licensed
+under Apache-2.0 (see `internal/editor/icons/LICENSE.txt`).
