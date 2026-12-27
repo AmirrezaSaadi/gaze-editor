@@ -1,10 +1,11 @@
-# Gaze — a tiny, fast text editor
+# Gaze: a tiny, fast text editor
 
 [![CI](https://github.com/AmirrezaSaadi/gaze-editor/actions/workflows/ci.yml/badge.svg)](https://github.com/AmirrezaSaadi/gaze-editor/actions/workflows/ci.yml)
 
-A small, keyboard-first text editor built with [Fyne](https://fyne.io).
-Monospaced editing surface, stock **Light** and **Dark** themes, and only the
-day-to-day features you actually reach for — no plugin system, no bloat.
+A small, keyboard-first text editor for the desktop, written in Go with
+[Fyne](https://fyne.io). Monospaced editing surface, stock **Light** and **Dark**
+themes, and only the day-to-day features you actually reach for: no plugin
+system, no bloat.
 
 ## Screenshots
 
@@ -14,132 +15,110 @@ day-to-day features you actually reach for — no plugin system, no bloat.
 
 ## Features
 
-- **File** — New, Open, Save, Save As, native dialogs, unsaved-changes guard
-- **Atomic save** — writes a synced temp file and renames it over the target,
-  preserving permissions (and symlinks) so a crash cannot truncate your file
-- **Autosave recovery** — dirty buffers are snapshotted to the cache dir and
-  offered back after a crash, untitled buffers included
-- **Syntax highlighting** for 15 languages out of the box — Go, Rust, C/C++,
-  Python, JavaScript, TypeScript, shell, JSON, TOML, YAML, Markdown, INI,
-  Dockerfile, Makefile — from data-only definitions: keywords, strings,
-  comments, numbers and a few line patterns. More can be installed from inside
-  the editor (*View → Languages…*), and a definition is just a JSON file
-- **One editing surface for every file size** — the text lives in a 64 KB page
-  store with a block-indexed line table, and Gaze draws the lines on screen
-  itself, so cost tracks the screen rather than the file. Wrap, selection,
-  undo, find/replace across the whole file, crash recovery and saving behave
-  the same at any size: a 256 MB / 5.5M-line file opens in about 2 s using
-  ~340 MB of memory, and a keystroke in it costs ~0.1 ms. Over 16 MiB Gaze
-  asks first, and over 2 GiB it refuses
-- **Big files are memory-mapped** — from 8 MiB up, a file with plain LF endings
-  is mapped instead of copied, so its bytes stay in the page cache and cost
-  almost no heap: a 1 GB / 21.9M-line file opens in ~2.4 s using ~260 MB (mostly
-  the line index), and a 2 GB one in ~3.9 s using ~370 MB. Typing in it costs the
-  same ~0.4 ms as anywhere else, and untouched pages are never read at all
-- **Big files open in the background** — a file large enough to take a moment is
-  read on its own goroutine, so the window stays usable: a thin progress bar
-  fills at the bottom left while the status line names the file, and you can
-  keep reading (or typing in) the buffer you had. If you changed that buffer
-  while it loaded, Gaze asks before replacing it
-- **Save guard** — a save warns when the file was changed on disk since it was
-  opened, rather than overwriting it silently
-- **Line endings and encoding** — *File → Line Endings* (LF, CRLF, CR) and
-  *File → Encoding* (UTF-8, UTF-8 BOM, UTF-16 LE/BE) change how the active buffer
-  is saved; the buffer becomes dirty until the next save writes the new form
-- **Tabs** — every file opens in its own tab instead of replacing what you were
-  reading, and the strip above the text shows them: the name, a dot when the buffer
-  has unsaved changes, a cross to close it. Undo history, scroll position, caret,
-  language, indentation and the marks on the scrollbar all belong to the buffer, so
-  switching back is instant. `Ctrl+Tab` / `Ctrl+Shift+Tab` cycle, `Ctrl+W` closes
-  (asking first when there is unsaved work), `Ctrl+Shift+T` reopens the tab just
-  closed, and opening a file that is already open shows its tab rather than reading
-  it again
-- **Session restore** — reopen the files that were open, in their tabs, with the
-  caret where it was on a bare launch
-- **Drag & drop** a file onto the window to open it
-- **Recent files** — persisted list (max 10) under *File → Open Recent*
-- **Quick Open** — `Ctrl+P` lists the buffers that are open and the recent files
-  that are not among them. A few letters narrow it: a name that starts with them
-  comes first, then a folder that does, then a name that contains them, then the
-  letters appearing in order (`gz` finds `gaze.go`). `Up` and `Down` move the
-  highlight, `Enter` opens it — an open file is switched to rather than read again —
-  and `Esc` or *Close* puts the keyboard back in the text. With nothing typed the list
-  keeps tab order and then recent order
-- **Command palette** — `Ctrl+Shift+P` lists every menu action by name and runs the
-  one Enter lands on, with the shortcut the menu shows beside it. The rows are read
-  from the menu bar itself, so a command added to a menu appears in the palette
-  without a second list to keep in step; the language list is flattened from its
-  submenu (`Language: Go`)
-- **Files sidebar** — `Ctrl+B` (or the toolbar button) opens a tree of one folder
-  beside the text. The header names it and carries two buttons: open another folder
-  (it is remembered for next time) and read this one again. Clicking a folder opens
-  or closes it, clicking a file opens it in a tab; subdirectories come first, hidden
-  names are left out, and a link to a folder is skipped so the tree cannot be walked
-  in circles. Every row carries a small icon: folders in the accent colour, files by
-  what they are (code, text, config, shell, image, table, build file or plain
-  document). Drag the hairline at its edge to make it wider or narrower — the line
-  lights up in the accent colour under the pointer — anything from 140 to 480 px,
-  remembered. It starts hidden, and with no folder chosen it says so and offers the
-  button rather than guessing at a directory, the way an editor with no project open
-  does
-- **Find & replace** — next with wrap-around, match-case, **regex** (with `$1`
-  capture groups), and a persisted **search history** (`Alt+Up` / `Alt+Down`);
-  works across a whole large file, not just the visible window, and while the bar
-  is open the scrollbar carries a tick per matching line, so you can see where a
-  query lives in the file without jumping through it
-- **Find in Files** — `Ctrl+Shift+F` searches the folder the sidebar shows (or the
-  edited file's folder when there is none) and lists every matching line as
-  `file:line   text`, filling in as the walk finds them. Match case and regex work
-  as they do in the find bar; here `^` and `$` mean the start and end of a *line*,
-  which is what they mean to someone searching a tree. Choosing a line opens the
-  file at that line and column. Hidden entries, binary files and files over 8 MiB
-  are skipped, the list stops at 2000 lines, and a new search or closing the dialog
-  abandons the one in flight
-- **Line numbers** — a gutter on the left, as wide as the longest number in the file,
-  with the line the caret sits on drawn brighter than the rest. Clicking a number picks
-  that whole line and dragging down the numbers picks several; a soft-wrapped line is
-  numbered once, where it starts. `View → Line Numbers` turns them off (remembered), and
-  the text moves over: clicks, the caret, the selection, the bracket boxes and the wrap
-  width all measure from where the text now starts
-- **Go to line** — jump straight to a line number, or `file:line:col` on the CLI
-- **A folder on the command line** — `gaze src/` shows `src` in the files sidebar and
-  opens no buffer, the way an editor is handed a project rather than a file
-- **Smart typing** — a break keeps the indentation of the line it starts on, opens
-  a level after `{`, `(`, `[` or a block colon, and pushes a bracket that sat at the
-  caret onto its own line; backspace in the margin removes one indentation level;
-  Tab and Shift+Tab indent or outdent every selected line (persisted, on by
-  default)
-- **Brackets** — typing an opener inserts its pair (or wraps the selection in it),
-  typing a closer whose partner is already there steps over it, backspace inside an
-  empty pair removes both, and Enter inside a fresh pair splits it into a block;
-  the bracket at the caret and its partner are marked with a box, and the search
-  for a partner gives up after 100,000 characters so no keystroke waits on it
-  (pairing has its own persisted preference)
-- **Toggle comment** — `Ctrl+/` comments out the selected lines, or the caret's
-  line, and takes the comments off again; the delimiters come from the language
-  definition, so a language without line comments gets its block comment instead
-- **Line operations** — indent/outdent, move line up/down, duplicate line, toggle
-  comment, sort a block of lines (either way), remove duplicate lines, and change
-  the case of the selection or the caret's line
-- **Any script, input-method text included** — the cell grid counts what a character
-  really covers, so a Chinese, Japanese or Korean character takes two cells and a
-  combining mark none: the caret, the selection, click placement and soft wrapping
-  land on the glyph, not on the rune. Text an input method commits is typed like any
-  other text and undoes as one edit
-- **Trim trailing whitespace on save** (optional, persisted)
-- **Line-ending aware** — CRLF/CR files are normalised for editing and restored
-  on save; the convention is shown in the status bar
-- **Encoding aware** — UTF-8, UTF-8 with BOM and UTF-16 (LE/BE) are detected and
-  written back in their original form; binary files and UTF-32 are refused
-  instead of being corrupted on save
-- **Undo / redo** covering typing *and* the whole-buffer commands (line
-  operations, replace all), **cut / copy / paste**, **select all**
-- **Word wrap** toggle (persisted), word-aware, at any file size
-- **Font zoom** in/out/reset (persisted)
-- **Tooltips** — hover any toolbar or find-bar button to see what it does
-- Live status bar: `line:col · words · chars · EOL · indent · zoom` — counted in
-  the background for big files, so the numbers never block typing
-- Window size, theme and preferences persisted between runs
+**Files**
+
+- New, Open, Save, Save As with native dialogs and an unsaved-changes guard.
+- **Atomic save**: a synced temp file renamed over the target, keeping
+  permissions and symlinks, so a crash cannot truncate your file.
+- **Autosave recovery**: dirty buffers (untitled included) snapshot to the cache
+  dir and are offered back after a crash.
+- **Save guard**: warns when the file changed on disk since it was opened.
+- **Line endings and encoding**: LF/CRLF/CR (*File → Line Endings*) and UTF-8,
+  UTF-8 BOM, UTF-16 LE/BE (*File → Encoding*) are detected, shown in the status
+  bar, normalised for editing and written back in their original form. The
+  buffer stays dirty until a save writes the new form. Binary files and UTF-32
+  are refused, not corrupted.
+- Optional trim of trailing whitespace on save (persisted).
+- Drag a file onto the window to open it; recent files (max 10) under
+  *File → Open Recent*.
+- **Session restore**: a bare launch reopens the open files in their tabs, caret
+  included. Window size, theme and preferences persist between runs.
+
+**Tabs and navigation**
+
+- One tab per file. The strip shows the name, a dot for unsaved changes and a
+  cross to close; undo history, scroll, caret, language, indentation and
+  scrollbar marks belong to the buffer, so switching back is instant.
+  `Ctrl+Tab`/`Ctrl+Shift+Tab` cycle, `Ctrl+W` closes (asking on unsaved work),
+  `Ctrl+Shift+T` reopens the tab just closed, and an already-open file shows its
+  tab instead of being read again.
+- **Quick Open** (`Ctrl+P`): open buffers, then recent files not among them.
+  Typing narrows by name prefix, folder prefix, name substring, then letters in
+  order (`gz` finds `gaze.go`); `Up`/`Down` move, `Enter` opens, `Esc` or *Close*
+  returns to the text. Untyped, the list keeps tab order then recent order.
+- **Command palette** (`Ctrl+Shift+P`): every menu action by name with its
+  shortcut, running the one `Enter` lands on. Rows come from the menu bar
+  itself, so a new menu command needs no second list; the language submenu is
+  flattened (`Language: Go`).
+- **Files sidebar** (`Ctrl+B` or the toolbar button): a tree of one folder.
+  The header names it, with buttons to open another folder (remembered) or
+  re-read this one. Subdirectories come first, hidden names and folder symlinks
+  are skipped; rows carry icons (folders in the accent colour, files by kind:
+  code, text, config, shell, image, table, build file, document). Drag its edge
+  to resize (140 to 480 px, remembered). Hidden at first, it says so when no
+  folder is chosen rather than guessing one.
+- **Go to line**, or `file:line:col` on the CLI; `gaze src/` shows `src` in the
+  sidebar and opens no buffer.
+
+**Finding**
+
+- **Find & replace** (`Ctrl+F`): wrap-around, match case, regex with `$1`
+  groups, persisted history (`Alt+Up`/`Alt+Down`). Works across the whole file;
+  while the bar is open the scrollbar ticks once per matching line.
+- **Find in Files** (`Ctrl+Shift+F`): searches the sidebar folder (or the edited
+  file's folder) and lists `file:line   text`, filling in as the walk goes.
+  Match case and regex as in the find bar, with `^`/`$` anchored to a line;
+  choosing a line opens the file there. Skips hidden entries, binary files and
+  files over 8 MiB, stops at 2000 lines, and abandons an in-flight search on a
+  new one or when the dialog closes.
+
+**Editing**
+
+- **Line numbers**: a gutter as wide as the longest number, the caret's line
+  brighter; click a number to pick its line, drag to pick several, a wrapped
+  line numbered once where it starts. *View → Line Numbers* turns them off
+  (remembered) and the layout follows.
+- **Smart typing**: a break keeps indentation, opens a level after `{`, `(`, `[`
+  or a block colon, and pushes a bracket at the caret to its own line; backspace
+  in the margin drops a level. `Tab`/`Shift+Tab` indent or outdent selected
+  lines (persisted, on by default).
+- **Brackets**: an opener inserts its pair or wraps the selection, a closer
+  steps over an existing partner, backspace inside an empty pair removes both,
+  `Enter` inside a fresh pair splits it into a block. The caret's bracket and
+  partner are boxed; partner search stops after 100,000 characters. Pairing has
+  its own persisted preference.
+- **Toggle comment** (`Ctrl+/`) from the language definition, with block-comment
+  fallback. **Line operations**: indent/outdent, move up/down, duplicate, sort a
+  block either way, remove duplicate lines, change case.
+- **Undo/redo** covers typing and whole-buffer commands (line operations,
+  replace all); cut/copy/paste, select all.
+- **Any script**: the cell grid counts display width (CJK two cells, combining
+  marks none), so caret, selection, clicks and wrapping land on the glyph.
+  Committed input-method text is typed like any other and undoes as one edit.
+- **Word wrap** (persisted, word-aware, any file size), **font zoom**
+  (persisted), **tooltips** on toolbar and find-bar buttons, and a **live status
+  bar** (`line:col · words · chars · EOL · indent · zoom`), counted in the
+  background for big files so typing never waits on it.
+
+**Large files**
+
+- **One editing surface for every file size**: a 64 KB page store with a
+  block-indexed line table, lines drawn on screen by Gaze itself, so cost tracks
+  the screen, not the file. Wrap, selection, undo, find/replace, recovery and
+  saving behave the same at any size: 256 MB / 5.5M lines opens in ~2 s using
+  ~340 MB, ~0.1 ms per keystroke. Over 16 MiB Gaze asks first; over 2 GiB it
+  refuses.
+- **Memory-mapped from 8 MiB up**: a plain LF file is mapped, not copied, so its
+  bytes stay in the page cache and cost almost no heap. 1 GB / 21.9M lines opens
+  in ~2.4 s using ~260 MB (mostly the line index); 2 GB in ~3.9 s using
+  ~370 MB. Typing costs the same ~0.4 ms, and untouched pages are never read.
+- **Background open**: a slow file reads on its own goroutine while a thin
+  progress bar fills at the bottom left and the status line names it; you can
+  keep reading or typing in the buffer you had, and Gaze asks before replacing
+  it if you changed it.
+- **Syntax highlighting** for 15 languages (Go, Rust, C/C++, Python, JavaScript,
+  TypeScript, shell, JSON, TOML, YAML, Markdown, INI, Dockerfile, Makefile),
+  more from *View → Languages…*; see [Syntax highlighting](#syntax-highlighting).
 
 ## Command line
 
@@ -151,12 +130,10 @@ gaze [options] [file[:line[:col]]]
   -                 read a buffer from standard input
 ```
 
-Opening a file, positioning at a line, or piping into `gaze` is first-class:
-
 ```sh
 gaze notes.txt
 gaze main.go:120          # open at line 120
-gaze main.go:120:8        # …and column 8
+gaze main.go:120:8        # and column 8
 gaze draft.md             # a path that does not exist yet is created on save
 git diff | gaze           # piped stdin is loaded automatically
 ```
@@ -171,7 +148,11 @@ git diff | gaze           # piped stdin is loaded automatically
 | Find in Files              | `Ctrl+Shift+F`                          |
 | Quick Open                 | `Ctrl+P`                                |
 | Command palette            | `Ctrl+Shift+P`                          |
+| Cycle tabs                 | `Ctrl+Tab` / `Ctrl+Shift+Tab`           |
+| Close tab                  | `Ctrl+W`                                |
 | Reopen closed tab          | `Ctrl+Shift+T`                          |
+| Files sidebar              | `Ctrl+B`                                |
+| Toggle comment             | `Ctrl+/`                                |
 | Find history               | `Alt+Up` / `Alt+Down`                   |
 | Go to line                 | `Ctrl+G`                                |
 | Close find bar             | `Esc`                                   |
@@ -207,11 +188,11 @@ Gaze/
   packaging/icon.svg      # icon artwork; `make icon` re-renders Icon.png
 ```
 
-## Run / build / install
+## Run, build, install
 
 ```sh
 make run                        # go run ./cmd/gaze
-make run ARGS="notes.txt"       # …with a file argument
+make run ARGS="notes.txt"       # with a file argument
 make build                      # stripped, size-optimised binary -> ./gaze
 make release                    # build, then UPX-compress if upx is installed
 make install                    # -> ~/.local/bin + ~/.local/share/applications
@@ -220,24 +201,21 @@ make vet                        # go vet ./...
 ```
 
 `make build` uses `-trimpath`, `-ldflags "-s -w -buildid="` and the
-`no_emoji,no_animations` tags. `no_emoji` drops Fyne's bundled 4 MB emoji font
+`no_emoji,no_animations` tags: `no_emoji` drops Fyne's bundled 4 MB emoji font
 (the system one is used instead) and `no_animations` skips cursor-blink and tap
-animations, saving a little more code and CPU. This keeps the binary around
-**20 MB** instead of the ~33 MB a default `go build` produces; what remains is
-the Go runtime plus Fyne's GL driver and bundled text fonts.
+animations. The binary lands around **20 MB** instead of the ~33 MB a default
+`go build` produces, which is the Go runtime plus Fyne's GL driver and bundled
+text fonts.
 
 ## Syntax highlighting
 
-Write the file, and Gaze colours it: the language is matched by extension, then
-by whole file name (`Dockerfile`, `Makefile`), and the name is shown in the
-status readout so you can see what it picked. *View → Syntax Highlighting*
-turns it off, *View → Language* overrides the choice for the file in front of
-you, and *View → Languages…* lists what is installed and what can be fetched.
+The language is matched by extension, then by whole file name (`Dockerfile`,
+`Makefile`), and shown in the status readout. *View → Syntax Highlighting* turns
+it off, *View → Language* overrides the pick for the current file, and
+*View → Languages…* lists what is installed and what can be fetched. Colours are
+GitHub's token colours per theme variant, so they read on both backgrounds.
 
-The colours are the token colours of GitHub's own themes, chosen once per theme
-variant, so they read on both the light and the dark background.
-
-**Language definitions are data, not code.** A language is a JSON file:
+**Definitions are data, not code.** A language is a JSON file:
 
 ```json
 {
@@ -259,102 +237,91 @@ variant, so they read on both the light and the dark background.
 ```
 
 `class` is one of `keyword`, `type`, `builtin`, `string`, `number`, `comment`.
-A `line_rules` pattern colours the prefix it matches, which is how Markdown
-headings, YAML keys, Makefile targets and C preprocessor lines are handled.
-Patterns go through Go's `regexp`, which is linear-time, so a definition cannot
-make the editor hang.
+A `line_rules` pattern colours the prefix it matches (Markdown headings, YAML
+keys, Makefile targets, C preprocessor lines). Patterns go through Go's
+`regexp`, which is linear-time, so a definition cannot hang the editor.
 
-The 15 definitions Gaze ships with are embedded in the binary from `langs/`, and
-that same directory is served from GitHub, so a definition can be corrected
-without a new release:
+The 15 bundled definitions are embedded from `langs/`, and that same directory
+is served from GitHub, so a definition can be corrected without a release:
 
-- **Languages… → Check for Downloads** lists what the repository has that you do
-  not, with checksums in `langs/index.json`; **Install** writes it to
-  `~/.config/gaze/languages/`.
-- **Install from File…** takes a definition you wrote yourself, no network at all.
-- An installed definition with the same `id` as a built-in one replaces it; the
-  Remove button appears only for the ones you added.
+- *Languages… → Check for Downloads* lists what the repository has that you do
+  not (checksums in `langs/index.json`); **Install** writes it to
+  `~/.config/gaze/languages/`. *Install from File…* takes your own definition
+  with no network.
+- An installed definition with the same `id` as a built-in replaces it; Remove
+  appears only for ones you added.
+- Nothing downloads until you ask. The base URL is compiled in, a definition's
+  file name must be plain (no paths), the body is capped at 256 KB, and the index
+  checksum is verified before writing. Nothing in a definition is executed.
 
-Nothing is downloaded until you ask, the base URL is compiled in, a definition's
-file name must be a plain name (no paths), the body is capped at 256 KB, and the
-checksum from the index is verified before it is written. Nothing in a
-definition is ever executed.
+**Cost.** Highlighting is a pure function of a line and the state it starts in,
+so CPU cost is the lines on screen: lexing 35 lines is about 20 µs. A coloured
+line is up to 8 text runs instead of one, so a full repaint goes from ~0.4 ms to
+~0.9 ms, typing stays around ~0.5 ms, and a screenful holds ~84 KB of objects.
 
-**Cost.** Highlighting is a pure function of a line and the state it starts in, so
-the CPU cost is the lines on screen: lexing 35 lines is about 20 µs. The visible
-cost is object count — a coloured line is drawn as up to 8 runs of text instead
-of one, so a full repaint of the window goes from ~0.4 ms to ~0.9 ms, and typing
-stays where it was (~0.5 ms). Object memory is ~84 KB for a screenful.
+Exact up to 100,000 lines. Above that, a language with no multi-line constructs
+(JSON, INI, logs) is still exact, since each line is self-contained; one with
+them (C, Go, Python) is left plain rather than guessed, because knowing the
+state at line 4,000,000 would mean lexing four million lines first.
 
-Highlighting is exact for a document up to 100,000 lines. Above that, a language
-that has no multi-line constructs (JSON, INI, logs) is still exact, because a line
-is then self-contained; one that does (C, Go, Python) is left plain rather than
-guessed, since knowing the state at line 4,000,000 would mean lexing four million
-lines first.
-
-## Size & memory notes
+## Size and memory notes
 
 - No duplicate buffer: dirty state is a flag, not a second copy of the file.
-- Only ~35 `canvas.Text` objects exist no matter how big the file is: scrolling
-  moves them, so cost tracks the screen, not the document. Re-drawing a page
-  costs ~0.3 ms.
-- A file of 8 MiB or more with plain LF line endings is memory-mapped, and the
-  pages of the document are string views of the mapping (`unsafe.String`, no
-  copy), so the text costs address space rather than heap and the kernel decides
-  which parts stay resident. Anything else — CRLF, a BOM, UTF-16, a binary blob —
-  is streamed into pages instead, because it needs normalising or naming as it
-  is read. A 256 MB LF file is the same document either way.
-- A mapping is never released: undo history, snapshots and in-flight saves hold
-  substrings of it, and there is no way to know when the last one goes. On a
-  64-bit machine the address space is free; the pages are the page cache's.
-- Saves stream the document's pages straight to disk.
-- Line starts are stored in blocks of 4096, so typing shifts one base per block
-  instead of one offset per line: ~0.1 ms per keystroke in a 5.5M-line file.
-  A line break still rebuilds that index, which costs ~35 ms there.
-- Word and character counts of a big document are computed off the UI goroutine
-  (debounced), and its crash-recovery snapshots are streamed page by page.
-- `runtime/debug.FreeOSMemory` runs after open/save so the resident set does
-  not creep up as files are cycled.
-- `debug.SetGCPercent(50)` keeps the idle heap small.
+- Only ~35 `canvas.Text` objects exist no matter how big the file is; scrolling
+  moves them, so cost tracks the screen. Re-drawing a page costs ~0.3 ms.
+- A file of 8 MiB or more with plain LF endings is memory-mapped, its pages
+  being string views of the mapping (`unsafe.String`, no copy): the text costs
+  address space, not heap, and the kernel decides what stays resident. Anything
+  else (CRLF, a BOM, UTF-16, a binary blob) streams into pages instead, because
+  it needs normalising or naming as it is read. A 256 MB LF file is the same
+  document either way. A mapping is never released (undo history, snapshots and
+  in-flight saves hold substrings of it), which is free address space on 64-bit.
+- Saves stream the document's pages straight to disk. Line starts sit in blocks
+  of 4096, so typing shifts one base per block, not one offset per line: ~0.1 ms
+  per keystroke in a 5.5M-line file, while a line break rebuilds that index for
+  ~35 ms.
+- Word and character counts of a big document run off the UI goroutine
+  (debounced), and crash-recovery snapshots stream page by page.
+- `runtime/debug.FreeOSMemory` runs after open/save so the resident set does not
+  creep up as files are cycled; `debug.SetGCPercent(50)` keeps the idle heap
+  small.
 - Highlighting adds up to 8 text objects per visible line (a screenful is ~250
-  instead of ~35) and about 130 KB to the binary, which is the embedded
-  definitions and the lexer. No new dependencies: `net/http`, needed to fetch a
-  definition, was already linked in by Fyne.
+  instead of ~35) and ~130 KB to the binary for the embedded definitions and the
+  lexer. No new dependencies: `net/http`, needed to fetch a definition, was
+  already linked in by Fyne.
 - The UI is deliberately slim: a five-button toolbar, a two-row find bar and a
-  compact status line — no extra chrome, no placeholder text.
+  compact status line, with no extra chrome and no placeholder text.
 
 ## Known limitations
 
-Most of these are choices of ours rather than limits of the toolkit. The two under
-*The toolkit's* are Fyne's: one is fixed in the version Gaze links against, the other
-cannot be fixed inside Fyne.
+Most of these are our choices rather than limits of the toolkit; the two under
+*The toolkit's* are Fyne's.
 
 ### Ours
 
-- A Chinese, Japanese or Korean character on a machine with no font for it is drawn
-  as a one-cell replacement box, while the grid counts it as two: the caret drifts on
-  that text. A system font with those glyphs fixes the glyphs and the alignment
-  together. (Runes that a font does have — the usual case — are counted from the
-  font's own advance.)
-- Tabs are expanded to the editor's indent width for display, so a file that
-  mixes tabs and spaces lines up by column, not by tab stop.
+- A CJK character on a machine with no font for it draws as a one-cell
+  replacement box while the grid counts two cells, so the caret drifts on that
+  text. A system font with those glyphs fixes both. (Runes the font has are
+  counted from its own advance.)
+- Tabs expand to the editor's indent width for display, so a file mixing tabs
+  and spaces lines up by column, not by tab stop.
 - Markdown is approximated: headings, lists, quotes, rules and fences get a
   colour, but inline emphasis (`**bold**`, `*italic*`) and link targets are not
   styled, and nothing is reflowed.
 - A language with block comments is not highlighted past 100,000 lines (see
-  above); the language name is then left out of the readout rather than shown
-  over plain text.
+  above); its name is then left out of the readout rather than shown over plain
+  text.
 - **Find/replace materialises the document once per command**, because `^`, `$`
-  and `$1` need the whole text. It is released as soon as the command finishes.
+  and `$1` need the whole text. It is released when the command finishes.
 - Move line up/down and duplicate act on the caret's line; indent and outdent
-  (`Tab` / `Shift+Tab`) work over a whole multi-line selection.
+  (`Tab`/`Shift+Tab`) work over a whole multi-line selection.
 - Large-file mode (over 16 MiB) keeps trailing whitespace: trimming on save
   would have to rewrite the whole document to mirror it back into the buffer.
 - Files over 2 GiB are refused rather than loaded. The limit is the line index
   (4 bytes a line, plus 8 more when wrapping), not the text: a 2 GiB file with
   44M lines needs ~370 MB for it.
 - Word wrap is not offered above 8M lines, where the visual-row index would cost
-  more than reflowing a file that size is worth; the menu reports it as off.
+  more than reflowing a file that size is worth; the menu reports it off.
 - A memory-mapped file is read through the kernel, so if another program
   truncates it while Gaze has it open, reading past the new end can fault.
 - Opening a very large file still stops the window for a moment while the parsed
@@ -368,23 +335,23 @@ cannot be fixed inside Fyne.
 ### The toolkit's
 
 - **No IME composition, anywhere in Fyne.** A composing input method (CJK, some
-  keyboard layouts) cannot attach to any surface Fyne draws — not to Gaze's editor
-  and not to `widget.Entry` either, because Fyne has no composition (preedit) API at
-  all: its drivers forward committed runes and nothing else. The reason is one level
-  down: Fyne's desktop driver sits on GLFW, which has had no IME support since 3.1, so
-  this cannot be fixed inside Fyne. (An upstream pull request that added it, #4614,
-  was closed for exactly that reason — it needed a fork of GLFW as well.) What Gaze
-  does is make the committed runes land on the right cells; see the CJK note above.
-- **Switching the theme repeatedly used to cost memory**, about 1.5 MB a switch up to
-  a 45 MB plateau: Fyne drops its own faces, shapes and parsed fonts on a theme change,
-  but the text shaper keeps a font of its own for every parse it has ever been handed,
-  and go-text gives no way to clear that cache. Reported with a six-line reproduction
-  as [fyne-io/fyne#6736](https://github.com/fyne-io/fyne/issues/6736); fixed upstream by
-  [#6620](https://github.com/fyne-io/fyne/pull/6620) (a fresh shaper when the font cache
-  is cleared) and by emptying the glyph atlas with it. Gaze links against that fix: the
-  requirement is a pseudo-version of `release/v2.8.x`, which carries it ahead of the
-  `v2.8.5` release, and `go.mod` says so. Measured here: 20 theme switches now grow the
-  heap by under 0.2 MB.
+  keyboard layouts) cannot attach to any surface Fyne draws, `widget.Entry`
+  included: Fyne has no composition (preedit) API, and its drivers forward
+  committed runes only. Fyne's desktop driver sits on GLFW, which has had no IME
+  support since 3.1, so this cannot be fixed inside Fyne; an upstream pull
+  request that added it (#4614) was closed for that reason, since it needed a
+  fork of GLFW as well. Gaze makes the committed runes land on the right cells
+  (see the CJK note above).
+- **Repeated theme switches used to cost memory**, about 1.5 MB a switch up to a
+  45 MB plateau: Fyne drops its own faces, shapes and parsed fonts on a theme
+  change, but the text shaper keeps a font for every parse it was handed, and
+  go-text gives no way to clear that cache. Reported with a six-line
+  reproduction as [fyne-io/fyne#6736](https://github.com/fyne-io/fyne/issues/6736);
+  fixed upstream by [#6620](https://github.com/fyne-io/fyne/pull/6620) (a fresh
+  shaper when the font cache is cleared) and by emptying the glyph atlas with
+  it. Gaze links against that fix: the requirement is a pseudo-version of
+  `release/v2.8.x` that carries it ahead of `v2.8.5`, and `go.mod` says so.
+  Measured here: 20 theme switches now grow the heap by under 0.2 MB.
 
 ## Changes
 
@@ -392,9 +359,9 @@ See [CHANGELOG.md](CHANGELOG.md) for what changed in each release.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).
 
 The file-kind icons in `internal/editor/icons/` are Google Material Icons
 (Apache-2.0), Simple Icons (CC0-1.0) and Material Design Icons (Pictogrammers
-Free License) — see `internal/editor/icons/NOTICE.md`. All are recoloured from
+Free License); see `internal/editor/icons/NOTICE.md`. All are recoloured from
 the active theme into one monochrome colour.
