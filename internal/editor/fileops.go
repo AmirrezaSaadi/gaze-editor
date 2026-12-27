@@ -202,6 +202,12 @@ func (e *Editor) setDocumentAs(doc *Document, path, eol, enc string, mode openMo
 			return
 		}
 	}
+	e.addDocumentTab(doc, path, eol, enc, mode, ix)
+}
+
+// addDocumentTab opens a document as a new tab, whatever a load in flight is
+// doing with the tabs that are already there.
+func (e *Editor) addDocumentTab(doc *Document, path, eol, enc string, mode openMode, ix docIndex) {
 	t := &tab{doc: doc, path: path, eol: eol, enc: enc, large: mode.large()}
 	if t.eol == "" {
 		t.eol = eolLF

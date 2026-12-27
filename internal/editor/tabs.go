@@ -315,6 +315,7 @@ func (e *Editor) removeTab(i int) {
 	if i < 0 || i >= len(e.tabs) {
 		return
 	}
+	e.rememberClosed(i)
 	wasActive := i == e.active
 	if wasActive {
 		// The recovery snapshot of the buffer being abandoned is not needed.
@@ -339,6 +340,82 @@ func (e *Editor) removeTab(i int) {
 		e.loadActive(e.tabs[e.active])
 	}
 	e.refreshTabs()
+}
+
+// maxClosedTabs is how many closed buffers ReopenClosedTab can bring back, most
+// recent first.
+const maxClosedTabs = 10
+
+// closedTextLimit is the largest dirty buffer whose text is kept for a reopen; a
+// bigger one is read from disk again, as a clean buffer is.
+const closedTextLimit = 1 << 20
+
+// closedTab is what is kept of a buffer that was closed: where it was and where
+// the caret was. A dirty buffer that was small enough also keeps its text, since
+// the file on disk does not have those changes.
+type closedTab struct {
+	path     string
+	row, col int
+	text     string
+	eol, enc string
+}
+
+// rememberClosed records tab i for ReopenClosedTab. Untitled buffers have no path
+// to come back to, so they are not kept.
+func (e *Editor) rememberClosed(i int) {
+	t := e.tabs[i]
+	if t.path == "" {
+		return
+	}
+	c := closedTab{path: t.path, eol: t.eol, enc: t.enc}
+	if i == e.active {
+		c.row, c.col = e.code.caret.row, e.code.caret.col
+		c.eol, c.enc = e.eol, e.enc
+	} else {
+		c.row, c.col = t.view.caret.row, t.view.caret.col
+	}
+	if e.TabDirty(i) && t.doc != nil && t.doc.Len() <= closedTextLimit {
+		c.text = t.doc.Text()
+	}
+	e.closed = append(e.closed, c)
+	if len(e.closed) > maxClosedTabs {
+		e.closed = e.closed[len(e.closed)-maxClosedTabs:]
+	}
+}
+
+// ReopenClosedTab brings back the buffer closed most recently, with its caret.
+// A clean buffer is read from disk; a dirty one that was small enough comes back
+// with its text and is still dirty.
+func (e *Editor) ReopenClosedTab() {
+	if len(e.closed) == 0 {
+		e.setStatus("no closed tab to reopen")
+		return
+	}
+	c := e.closed[len(e.closed)-1]
+	e.closed = e.closed[:len(e.closed)-1]
+	name := filepath.Base(c.path)
+	if c.text == "" {
+		// OpenPathAt takes the 1-based column of file:line:col, which is one more
+		// than a caret column.
+		e.OpenPathAt(c.path, c.row+1, c.col+1)
+		return
+	}
+	if i := e.tabFor(c.path); i >= 0 {
+		e.activate(i)
+		e.gotoLineCol(c.row+1, c.col)
+		return
+	}
+	// The buffer's text lives on while it is closed, so it comes back as it was,
+	// not as the file on disk has it.
+	e.addDocumentTab(NewDocument(c.text), c.path, c.eol, c.enc, openNormal, docIndex{})
+	e.dirty = true
+	if e.active >= 0 && e.active < len(e.tabs) {
+		e.tabs[e.active].dirty = true
+	}
+	e.gotoLineCol(c.row+1, c.col)
+	e.refreshChrome()
+	e.refreshChips()
+	e.setStatus("reopened " + name)
 }
 
 // dirtyTabs names the buffers with unsaved changes.

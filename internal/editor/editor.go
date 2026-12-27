@@ -158,6 +158,7 @@ type Editor struct {
 	langs           []*grammar // installed definitions, cached until one changes
 	eolItems        map[string]*fyne.MenuItem
 	encItems        map[string]*fyne.MenuItem
+	closed          []closedTab // recently closed buffers, for ReopenClosedTab
 
 	themes *theme.Manager
 
@@ -474,6 +475,7 @@ func (e *Editor) buildMenus() {
 		encItem,
 		fyne.NewMenuItemSeparator(),
 		accel("Close Tab", fyne.KeyW, fyne.KeyModifierControl, e.CloseTab),
+		accel("Reopen Closed Tab", fyne.KeyT, fyne.KeyModifierControl|fyne.KeyModifierShift, e.ReopenClosedTab),
 		accel("Next Tab", fyne.KeyTab, fyne.KeyModifierControl, e.NextTab),
 		accel("Previous Tab", fyne.KeyTab, fyne.KeyModifierControl|fyne.KeyModifierShift, e.PrevTab),
 		fyne.NewMenuItemSeparator(),
