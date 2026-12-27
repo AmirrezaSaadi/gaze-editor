@@ -199,7 +199,7 @@ Gaze/
     encoding.go           # UTF-8/UTF-16 detection and byte-order marks
     text.go               # rune/offset/text helpers, line ops, EOL + indent
     filespanel.go         # the folder tree, its rows, its resizable edge
-    filesicons.go         # file-kind icons for the tree (icons/*.svg, Material Icons)
+    filesicons.go         # per-language and per-kind icons for the tree (icons/*.svg)
     tooltip.go            # hover tooltips for toolbar/find-bar buttons
   internal/theme/theme.go # Light/Dark selection, font zoom, persistence
   Icon.png                # app icon, rendered from packaging/icon.svg
@@ -394,5 +394,7 @@ See [CHANGELOG.md](CHANGELOG.md) for what changed in each release.
 
 MIT — see [LICENSE](LICENSE).
 
-The file-kind icons in `internal/editor/icons/` are Google Material Icons, licensed
-under Apache-2.0 (see `internal/editor/icons/LICENSE.txt`).
+The file-kind icons in `internal/editor/icons/` are Google Material Icons
+(Apache-2.0), Simple Icons (CC0-1.0) and Material Design Icons (Pictogrammers
+Free License) — see `internal/editor/icons/NOTICE.md`. All are recoloured from
+the active theme into one monochrome colour.

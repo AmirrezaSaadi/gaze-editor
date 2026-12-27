@@ -429,23 +429,22 @@ func (e *Editor) filesBranch(uid string) bool {
 // its monospaced name, so names line up whatever the icons are. It is a plain
 // container - the driver walks fyne.Container children by type, so wrapping it
 // in a named struct would render nothing - and filesUpdate finds the icon and
-// the label among its children.
-func newFilesRow() *fyne.Container {
+// the name among its children.
+func newFilesRow(ed *Editor) *fyne.Container {
 	icon := widget.NewIcon(filesIconResource(iconFile))
 	// A fixed box keeps the icon slightly smaller than a default inline icon, so a
-	// row is no taller than its text and the listing stays compact.
-	box := container.NewGridWrap(fyne.NewSize(filesIconSize, filesIconSize), icon)
-	label := widget.NewLabel("")
-	label.TextStyle = fyne.TextStyle{Monospace: true}
-	label.Truncation = fyne.TextTruncateEllipsis
-	// The label goes in the centre slot of a border: a label that ellipsises
-	// reports only the width of the ellipsis as its minimum, so in a plain row the
-	// icon would leave it no room to show a name.
-	return container.NewBorder(nil, nil, box, nil, label)
+	// row is no taller than its text and the listing stays compact; the centre
+	// layout puts it on the row's middle line, level with the tree's own arrow and
+	// the name.
+	box := container.NewCenter(container.NewGridWrap(fyne.NewSize(filesIconSize, filesIconSize), icon))
+	name := newFilesName(ed)
+	// The name goes in the centre slot of a border so it gets the room the icon
+	// leaves, and ellipsises its own text to that width.
+	return container.NewBorder(nil, nil, box, nil, name)
 }
 
 // filesCreate builds a row.
-func (e *Editor) filesCreate(bool) fyne.CanvasObject { return newFilesRow() }
+func (e *Editor) filesCreate(bool) fyne.CanvasObject { return newFilesRow(e) }
 
 // filesUpdate fills a row in: the icon follows what the entry is, the name its
 // own.
@@ -454,19 +453,29 @@ func (e *Editor) filesUpdate(uid string, _ bool, obj fyne.CanvasObject) {
 	if !ok {
 		return
 	}
+	if ic := filesRowIcon(row); ic != nil {
+		ic.SetResource(filesIconResource(filesIconKind(uid)))
+	}
 	for _, child := range row.Objects {
-		switch c := child.(type) {
-		case *fyne.Container:
-			// the icon's box
-			for _, inner := range c.Objects {
-				if ic, ok := inner.(*widget.Icon); ok {
-					ic.SetResource(filesIconResource(filesIconKind(uid)))
-				}
-			}
-		case *widget.Label:
+		if c, ok := child.(*filesName); ok {
 			c.SetText(e.filesLabel(uid))
 		}
 	}
+}
+
+// filesRowIcon finds the icon inside a row however many layout boxes it sits in.
+func filesRowIcon(o fyne.CanvasObject) *widget.Icon {
+	switch c := o.(type) {
+	case *widget.Icon:
+		return c
+	case *fyne.Container:
+		for _, child := range c.Objects {
+			if ic := filesRowIcon(child); ic != nil {
+				return ic
+			}
+		}
+	}
+	return nil
 }
 
 // filesLabel is what a node is called.

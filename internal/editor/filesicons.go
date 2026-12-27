@@ -9,9 +9,11 @@ import (
 	"fyne.io/fyne/v2/theme"
 )
 
-// The icons of the files sidebar are Google's Material Icons (Apache-2.0, see
-// icons/LICENSE.txt). They are filled shapes so Fyne can recolour them from the
-// active theme: folders in the accent colour, files in the muted foreground.
+// The icons of the files sidebar are Google's Material Icons (Apache-2.0) for the
+// categories, Simple Icons (CC0-1.0) and Material Design Icons (Pictogrammers
+// Free License) for the languages and tools - see icons/NOTICE.md. Every entry,
+// folder included, is drawn in the same theme colour, so the tree stays
+// monochrome and follows the active theme.
 
 //go:embed icons/*.svg
 var iconFiles embed.FS
@@ -29,23 +31,84 @@ const (
 	iconImage
 	iconTable
 	iconBuild
+	iconGo
+	iconPython
+	iconJS
+	iconTS
+	iconRust
+	iconC
+	iconCPP
+	iconCSharp
+	iconJava
+	iconRuby
+	iconPHP
+	iconSwift
+	iconKotlin
+	iconLua
+	iconDart
+	iconHTML
+	iconCSS
+	iconSass
+	iconVue
+	iconSvelte
+	iconHaskell
+	iconZig
+	iconScala
+	iconMarkdown
+	iconDocker
+	iconShell
 )
 
-// iconNames maps each kind to its SVG and the theme colour it is drawn in.
-var iconNames = map[fileIconKind]struct {
-	file  string
-	color fyne.ThemeColorName
-}{
-	iconFile:     {"file", theme.ColorNamePlaceHolder},
-	iconFolder:   {"folder", theme.ColorNamePrimary},
-	iconCode:     {"code", theme.ColorNamePlaceHolder},
-	iconText:     {"text", theme.ColorNamePlaceHolder},
-	iconData:     {"data", theme.ColorNamePlaceHolder},
-	iconTerminal: {"terminal", theme.ColorNamePlaceHolder},
-	iconImage:    {"image", theme.ColorNamePlaceHolder},
-	iconTable:    {"table", theme.ColorNamePlaceHolder},
-	iconBuild:    {"build", theme.ColorNamePlaceHolder},
+// iconNames maps each kind to the SVG it is drawn with.
+var iconNames = map[fileIconKind]string{
+	iconFile:     "file",
+	iconFolder:   "folder",
+	iconCode:     "code",
+	iconText:     "text",
+	iconData:     "data",
+	iconTerminal: "terminal",
+	iconImage:    "image",
+	iconTable:    "table",
+	iconBuild:    "build",
+	iconGo:       "go",
+	iconPython:   "python",
+	iconJS:       "javascript",
+	iconTS:       "typescript",
+	iconRust:     "rust",
+	iconC:        "c",
+	iconCPP:      "cpp",
+	iconCSharp:   "csharp",
+	iconJava:     "java",
+	iconRuby:     "ruby",
+	iconPHP:      "php",
+	iconSwift:    "swift",
+	iconKotlin:   "kotlin",
+	iconLua:      "lua",
+	iconDart:     "dart",
+	iconHTML:     "html",
+	iconCSS:      "css",
+	iconSass:     "sass",
+	iconVue:      "vue",
+	iconSvelte:   "svelte",
+	iconHaskell:  "haskell",
+	iconZig:      "zig",
+	iconScala:    "scala",
+	iconMarkdown: "markdown",
+	iconDocker:   "docker",
+	iconShell:    "shell",
 }
+
+// allIconKinds is every kind, in declaration order, for tests.
+var allIconKinds = []fileIconKind{
+	iconFile, iconFolder, iconCode, iconText, iconData, iconTerminal, iconImage,
+	iconTable, iconBuild, iconGo, iconPython, iconJS, iconTS, iconRust, iconC,
+	iconCPP, iconCSharp, iconJava, iconRuby, iconPHP, iconSwift, iconKotlin,
+	iconLua, iconDart, iconHTML, iconCSS, iconSass, iconVue, iconSvelte,
+	iconHaskell, iconZig, iconScala, iconMarkdown, iconDocker, iconShell,
+}
+
+// iconColor is the one colour every entry, folder included, is drawn in.
+const iconColor = theme.ColorNamePlaceHolder
 
 // iconResources caches the themed resource of each kind, so every row shares one
 // and Fyne's SVG cache is hit instead of parsed again.
@@ -56,15 +119,15 @@ func filesIconResource(kind fileIconKind) fyne.Resource {
 	if r, ok := iconResources[kind]; ok {
 		return r
 	}
-	def, ok := iconNames[kind]
+	file, ok := iconNames[kind]
 	if !ok {
-		def = iconNames[iconFile]
+		file = iconNames[iconFile]
 	}
-	data, err := iconFiles.ReadFile("icons/" + def.file + ".svg")
+	data, err := iconFiles.ReadFile("icons/" + file + ".svg")
 	if err != nil {
 		return theme.FileIcon()
 	}
-	r := theme.NewColoredResource(fyne.NewStaticResource(def.file+".svg", data), def.color)
+	r := theme.NewColoredResource(fyne.NewStaticResource(file+".svg", data), iconColor)
 	iconResources[kind] = r
 	return r
 }
@@ -82,12 +145,121 @@ func filesIconKind(uid string) fileIconKind {
 	return fileIconForName(filepath.Base(path))
 }
 
+// iconByExt maps a lower-case extension to the icon of its language or format.
+var iconByExt = map[string]fileIconKind{
+	".go":         iconGo,
+	".py":         iconPython,
+	".pyw":        iconPython,
+	".js":         iconJS,
+	".mjs":        iconJS,
+	".cjs":        iconJS,
+	".jsx":        iconJS,
+	".ts":         iconTS,
+	".tsx":        iconTS,
+	".rs":         iconRust,
+	".c":          iconC,
+	".h":          iconC,
+	".cc":         iconCPP,
+	".cpp":        iconCPP,
+	".cxx":        iconCPP,
+	".hh":         iconCPP,
+	".hpp":        iconCPP,
+	".hxx":        iconCPP,
+	".cs":         iconCSharp,
+	".java":       iconJava,
+	".rb":         iconRuby,
+	".php":        iconPHP,
+	".swift":      iconSwift,
+	".kt":         iconKotlin,
+	".kts":        iconKotlin,
+	".lua":        iconLua,
+	".dart":       iconDart,
+	".html":       iconHTML,
+	".htm":        iconHTML,
+	".css":        iconCSS,
+	".scss":       iconSass,
+	".sass":       iconSass,
+	".less":       iconSass,
+	".vue":        iconVue,
+	".svelte":     iconSvelte,
+	".hs":         iconHaskell,
+	".zig":        iconZig,
+	".scala":      iconScala,
+	".md":         iconMarkdown,
+	".markdown":   iconMarkdown,
+	".sh":         iconShell,
+	".bash":       iconShell,
+	".zsh":        iconShell,
+	".fish":       iconShell,
+	".ksh":        iconShell,
+	".ps1":        iconTerminal,
+	".bat":        iconTerminal,
+	".cmd":        iconTerminal,
+	".m":          iconCode,
+	".mm":         iconCode,
+	".vb":         iconCode,
+	".fs":         iconCode,
+	".pl":         iconCode,
+	".r":          iconCode,
+	".sql":        iconCode,
+	".clj":        iconCode,
+	".cljs":       iconCode,
+	".ex":         iconCode,
+	".exs":        iconCode,
+	".erl":        iconCode,
+	".ml":         iconCode,
+	".asm":        iconCode,
+	".s":          iconCode,
+	".json":       iconData,
+	".jsonc":      iconData,
+	".yaml":       iconData,
+	".yml":        iconData,
+	".toml":       iconData,
+	".xml":        iconData,
+	".ini":        iconData,
+	".cfg":        iconData,
+	".conf":       iconData,
+	".properties": iconData,
+	".plist":      iconData,
+	".env":        iconData,
+	".mod":        iconData,
+	".sum":        iconData,
+	".lock":       iconData,
+	".txt":        iconText,
+	".rst":        iconText,
+	".adoc":       iconText,
+	".org":        iconText,
+	".log":        iconText,
+	".tex":        iconText,
+	".csv":        iconTable,
+	".tsv":        iconTable,
+	".png":        iconImage,
+	".jpg":        iconImage,
+	".jpeg":       iconImage,
+	".gif":        iconImage,
+	".bmp":        iconImage,
+	".webp":       iconImage,
+	".svg":        iconImage,
+	".ico":        iconImage,
+	".tif":        iconImage,
+	".tiff":       iconImage,
+	".avif":       iconImage,
+	".heic":       iconImage,
+	".mk":         iconBuild,
+	".cmake":      iconBuild,
+	".gradle":     iconBuild,
+	".bzl":        iconBuild,
+	".bazel":      iconBuild,
+}
+
 // fileIconForName classifies a file by its name, then by its extension.
 func fileIconForName(name string) fileIconKind {
 	lower := strings.ToLower(name)
 	switch lower {
-	case "makefile", "gnumakefile", "bsdmakefile", "dockerfile", "containerfile",
-		"justfile", "rakefile", "gemfile", "procfile":
+	case "dockerfile", "containerfile":
+		return iconDocker
+	case "makefile", "gnumakefile", "bsdmakefile", "justfile", "rakefile",
+		"gemfile", "procfile":
 		return iconBuild
 	case "license", "licence", "readme", "changelog", "changes", "authors", "notice", "todo":
 		return iconText
@@ -95,28 +267,8 @@ func fileIconForName(name string) fileIconKind {
 	if lower == "cmakelists.txt" || lower == ".editorconfig" || lower == ".gitignore" {
 		return iconBuild
 	}
-	switch strings.ToLower(filepath.Ext(name)) {
-	case ".sh", ".bash", ".zsh", ".fish", ".ksh", ".ps1", ".bat", ".cmd":
-		return iconTerminal
-	case ".go", ".py", ".pyw", ".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx",
-		".rs", ".c", ".h", ".cc", ".cpp", ".cxx", ".hh", ".hpp", ".m", ".mm",
-		".java", ".kt", ".kts", ".scala", ".swift", ".cs", ".vb", ".fs",
-		".rb", ".php", ".lua", ".pl", ".r", ".sql", ".dart", ".zig", ".nim",
-		".clj", ".cljs", ".ex", ".exs", ".erl", ".hs", ".ml", ".asm", ".s",
-		".html", ".htm", ".css", ".scss", ".sass", ".less", ".vue", ".svelte":
-		return iconCode
-	case ".json", ".jsonc", ".yaml", ".yml", ".toml", ".xml", ".ini", ".cfg",
-		".conf", ".properties", ".plist", ".env", ".mod", ".sum", ".lock":
-		return iconData
-	case ".md", ".markdown", ".txt", ".rst", ".adoc", ".org", ".log", ".tex":
-		return iconText
-	case ".csv", ".tsv":
-		return iconTable
-	case ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".svg", ".ico",
-		".tif", ".tiff", ".avif", ".heic":
-		return iconImage
-	case ".mk", ".cmake", ".gradle", ".bzl", ".bazel", ".dockerfile":
-		return iconBuild
+	if icon, ok := iconByExt[strings.ToLower(filepath.Ext(name))]; ok {
+		return icon
 	}
 	return iconFile
 }
