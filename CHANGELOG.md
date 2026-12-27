@@ -11,6 +11,21 @@ Releases are published on the
 
 Nothing yet.
 
+## [1.20.0] - 2026-12-27
+
+### Added
+
+- **Line endings and encoding are a choice**: *File → Line Endings* offers LF,
+  CRLF and CR, and *File → Encoding* offers UTF-8, UTF-8 BOM, UTF-16 LE and
+  UTF-16 BE. The checked entry is the format the active buffer will be saved in;
+  choosing another marks the buffer dirty, since the file on disk still has the old
+  one, and the next save writes it the new way. The setting belongs to the buffer,
+  so it survives switching tabs, and the palette lists the choices like the
+  language list.
+- **Reopen a closed tab** (`Ctrl+Shift+T`): the last ten closed buffers are
+  remembered with their caret. A clean buffer is read from disk again; a dirty one
+  that was small enough (1 MiB) comes back with its text and is still dirty.
+
 ## [1.19.0] - 2026-12-22
 
 Two ways to reach a file or a command without hunting through the menus.

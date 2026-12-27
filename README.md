@@ -43,13 +43,17 @@ day-to-day features you actually reach for — no plugin system, no bloat.
   while it loaded, Gaze asks before replacing it
 - **Save guard** — a save warns when the file was changed on disk since it was
   opened, rather than overwriting it silently
+- **Line endings and encoding** — *File → Line Endings* (LF, CRLF, CR) and
+  *File → Encoding* (UTF-8, UTF-8 BOM, UTF-16 LE/BE) change how the active buffer
+  is saved; the buffer becomes dirty until the next save writes the new form
 - **Tabs** — every file opens in its own tab instead of replacing what you were
   reading, and the strip above the text shows them: the name, a dot when the buffer
   has unsaved changes, a cross to close it. Undo history, scroll position, caret,
   language, indentation and the marks on the scrollbar all belong to the buffer, so
   switching back is instant. `Ctrl+Tab` / `Ctrl+Shift+Tab` cycle, `Ctrl+W` closes
-  (asking first when there is unsaved work), and opening a file that is already open
-  shows its tab rather than reading it again
+  (asking first when there is unsaved work), `Ctrl+Shift+T` reopens the tab just
+  closed, and opening a file that is already open shows its tab rather than reading
+  it again
 - **Session restore** — reopen the files that were open, in their tabs, with the
   caret where it was on a bare launch
 - **Drag & drop** a file onto the window to open it
@@ -164,6 +168,7 @@ git diff | gaze           # piped stdin is loaded automatically
 | Find in Files              | `Ctrl+Shift+F`                          |
 | Quick Open                 | `Ctrl+P`                                |
 | Command palette            | `Ctrl+Shift+P`                          |
+| Reopen closed tab          | `Ctrl+Shift+T`                          |
 | Find history               | `Alt+Up` / `Alt+Down`                   |
 | Go to line                 | `Ctrl+G`                                |
 | Close find bar             | `Esc`                                   |
