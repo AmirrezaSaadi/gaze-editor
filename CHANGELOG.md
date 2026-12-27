@@ -11,6 +11,31 @@ Releases are published on the
 
 Nothing yet.
 
+## [1.21.1] - 2026-12-28
+
+### Fixed
+
+- **Crash when opening a file whose syntax rule matched after a non-ASCII character.**
+  A line rule (e.g. a Markdown heading) reported a byte offset, and the lexer used it
+  as a rune index; on a line with a multi-byte character before the match that ran
+  past the end of the line and panicked. Line rules are converted from the match's
+  rune position now.
+- **Icons in the files sidebar did not line up with the tree's arrow.** The row was
+  taller than the tree widget's own icon band (a `Label` carries two rows of padding),
+  so the arrow sat above the folder icons and names. The name is now a one-line
+  `canvas.Text`, so the arrow, icon and name share one middle line.
+- **Folder icons were blue and file icons grey.** Every icon in the tree is drawn in
+  the same placeholder colour, so the sidebar is monochrome in both themes.
+
+### Changed
+
+- **A dedicated icon per language and tool** in the files sidebar: Go, Python,
+  JavaScript, TypeScript, Rust, C, C++, C#, Java, Ruby, PHP, Swift, Kotlin, Lua, Dart,
+  HTML, CSS, Sass/Less, Vue, Svelte, Haskell, Zig, Scala, Markdown, Docker and shell
+  scripts (Simple Icons, CC0-1.0; Material Design Icons, Pictogrammers Free License,
+  for Rust, C++, Markdown and Go; original Material Icons for the categories - see
+  `internal/editor/icons/NOTICE.md`).
+
 ## [1.21.0] - 2026-12-27
 
 ### Added
