@@ -9,6 +9,11 @@ A tiny, fast, keyboard-first text editor for the desktop, written in Go with
 | :---: | :---: |
 | [![Gaze editing a Go file in the light theme](screenshots/light.png)](screenshots/light.png) | [![Gaze editing a Go file in the dark theme](screenshots/dark.png)](screenshots/dark.png) |
 
+## Download
+
+Grab the latest package for Linux, macOS or Windows from
+[Releases](https://github.com/AmirrezaSaadi/gaze-editor/releases).
+
 ## What you get
 
 - **Huge files, no wait.** A 256 MB file opens in about 2 s, a 1 GB file in
@@ -52,7 +57,6 @@ Needs Go and Fyne's build dependencies; details in
 
 | Action                     | Shortcut                                |
 | -------------------------- | --------------------------------------- |
-| New / Open / Save          | `Ctrl+N` / `Ctrl+O` / `Ctrl+S`          |
 | Save As                    | `Ctrl+Shift+S`                          |
 | Find & replace             | `Ctrl+F`                                |
 | Find in Files              | `Ctrl+Shift+F`                          |
@@ -66,14 +70,10 @@ Needs Go and Fyne's build dependencies; details in
 | Find history               | `Alt+Up` / `Alt+Down`                   |
 | Go to line                 | `Ctrl+G`                                |
 | Close find bar             | `Esc`                                   |
-| Undo / Redo                | `Ctrl+Z` / `Ctrl+Y`                     |
-| Cut / Copy / Paste         | `Ctrl+X` / `Ctrl+C` / `Ctrl+V`          |
-| Select all                 | `Ctrl+A`                                |
 | Indent / Outdent           | `Ctrl+]` / `Ctrl+[`                     |
 | Move line up / down        | `Ctrl+Shift+Up` / `Ctrl+Shift+Down`     |
 | Duplicate line             | `Ctrl+Shift+D`                          |
 | Zoom in / out / reset      | `Ctrl+=` / `Ctrl+-` / `Ctrl+0`          |
-| Quit                       | `Ctrl+Q`                                |
 
 ## Deep dives
 

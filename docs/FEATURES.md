@@ -2,6 +2,10 @@
 
 Everything Gaze does, in detail. Back to the [README](../README.md).
 
+The usual editor keys work as you expect: `Ctrl+N`/`Ctrl+O`/`Ctrl+S` (new,
+open, save), `Ctrl+Z`/`Ctrl+Y` (undo, redo), `Ctrl+X`/`Ctrl+C`/`Ctrl+V` (cut,
+copy, paste), `Ctrl+A` (select all), `Ctrl+Q` (quit).
+
 **Files**
 
 - New, Open, Save, Save As with native dialogs and an unsaved-changes guard.
