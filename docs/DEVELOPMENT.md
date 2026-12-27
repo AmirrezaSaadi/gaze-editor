@@ -9,15 +9,26 @@ Gaze/
   cmd/gaze/main.go        # CLI parsing (file:line:col, or a folder) + entry point
   internal/editor/
     editor.go             # window wiring, slim toolbar, menus, status, theme
-    fileops.go            # file I/O (atomic), recent files, session, geometry
-    find.go               # find & replace (literal + regex), history, go-to-line
-    autosave.go           # crash-recovery snapshots (streamed from the document)
-    document.go           # 64 KB page store, line index, windowed reads
     codeview.go           # the editing surface: drawing, caret, selection, undo
-    encoding.go           # UTF-8/UTF-16 detection and byte-order marks
-    text.go               # rune/offset/text helpers, line ops, EOL + indent
+    document.go           # 64 KB page store, line index, windowed reads
+    open.go               # background open, progress, large-file detection
+    map.go, mmap_*.go     # memory-mapped large files
+    tabs.go, tabstrip.go  # per-buffer state and the tab strip
+    picker.go             # one field over a list, behind Quick Open and the palette
+    quickopen.go          # Quick Open rows and ranking
+    palette.go            # command palette built from the menu bar
+    find.go               # find & replace (literal + regex), history, go-to-line
+    filesearch.go         # Find in Files: folder walk and matching
+    searchdialog.go       # the Find in Files dialog
     filespanel.go         # the folder tree, its rows, its resizable edge
-    filesicons.go         # per-language and per-kind icons for the tree (icons/*.svg)
+    filesicons.go, filesname.go, icons/ # per-language and per-kind tree icons
+    syntax.go             # grammar model and line lexer
+    langstore.go, langsdialog.go # language definitions: load, download, dialog
+    typing.go, brackets.go # smart typing, indent/outdent, bracket pairing
+    autosave.go           # crash-recovery snapshots (streamed from the document)
+    encoding.go, format.go # encoding/BOM/EOL detection and conversion
+    fileops.go            # file I/O (atomic), recent files, session, geometry
+    text.go               # rune/offset/text helpers, line ops, EOL + indent
     tooltip.go            # hover tooltips for toolbar/find-bar buttons
   internal/theme/theme.go # Light/Dark selection, font zoom, persistence
   Icon.png                # app icon, rendered from packaging/icon.svg

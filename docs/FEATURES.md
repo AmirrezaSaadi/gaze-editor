@@ -45,10 +45,14 @@ copy, paste), `Ctrl+A` (select all), `Ctrl+Q` (quit).
 - **Files sidebar** (`Ctrl+B` or the toolbar button): a tree of one folder.
   The header names it, with buttons to open another folder (remembered) or
   re-read this one. Subdirectories come first, hidden names and folder symlinks
-  are skipped; rows carry icons (folders in the accent colour, files by kind:
-  code, text, config, shell, image, table, build file, document). Drag its edge
-  to resize (140 to 480 px, remembered). Hidden at first, it says so when no
-  folder is chosen rather than guessing one.
+  are skipped. Every row carries a monochrome icon: a folder for directories, a
+  language or tool glyph where one applies (Go, Python, JavaScript, TypeScript,
+  Rust, C, C++, C#, Java, Ruby, PHP, Swift, Kotlin, Lua, Dart, HTML, CSS,
+  Sass/Less, Vue, Svelte, Haskell, Zig, Scala, Markdown, Docker, shell), and a
+  kind icon for the rest (code, text, data, shell, image, table, build file,
+  document). Icons share the row's middle line with the tree's own arrow. Drag
+  its edge to resize (140 to 480 px, remembered). Hidden at first, it says so
+  when no folder is chosen rather than guessing one.
 - **Go to line**, or `file:line:col` on the CLI; `gaze src/` shows `src` in the
   sidebar and opens no buffer.
 
@@ -67,9 +71,10 @@ copy, paste), `Ctrl+A` (select all), `Ctrl+Q` (quit).
 **Editing**
 
 - **Line numbers**: a gutter as wide as the longest number, the caret's line
-  brighter; click a number to pick its line, drag to pick several, a wrapped
-  line numbered once where it starts. *View → Line Numbers* turns them off
-  (remembered) and the layout follows.
+  drawn as a faint band with its number bright and the others dimmed; click a
+  number to pick its line, drag to pick several, a wrapped line numbered once
+  where it starts. *View → Line Numbers* turns them off (remembered) and the
+  layout follows.
 - **Smart typing**: a break keeps indentation, opens a level after `{`, `(`, `[`
   or a block colon, and pushes a bracket at the caret to its own line; backspace
   in the margin drops a level. `Tab`/`Shift+Tab` indent or outdent selected

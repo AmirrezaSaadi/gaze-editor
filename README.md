@@ -26,8 +26,8 @@ Grab the latest package for Linux, macOS or Windows from
   whole folder.
 - **15 languages highlighted** out of the box, with JSON definitions you can add
   without rebuilding.
-- **Files sidebar** (`Ctrl+B`), line numbers, smart indentation, bracket
-  pairing, word wrap and font zoom.
+- **Files sidebar** (`Ctrl+B`) with an icon per file kind and language, line
+  numbers, smart indentation, bracket pairing, word wrap and font zoom.
 - **Safe saves**: atomic write, a warning when the file changed on disk, crash
   recovery, optional trailing-whitespace trim.
 - **One binary, about 20 MB.** Copy it anywhere and run.
