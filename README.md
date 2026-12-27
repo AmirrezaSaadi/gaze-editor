@@ -20,8 +20,8 @@ Grab the latest package for Linux, macOS or Windows from
   ~2.4 s using ~260 MB of memory.
 - **Tabs that remember everything**: undo history, caret, scroll, and your
   session back on the next launch.
-- **Quick Open and a command palette** (`Ctrl+P`, `Ctrl+Shift+P`) for every file
-  and every menu action.
+- **Quick Open and a command palette** (`Ctrl+P`, `Ctrl+Shift+P`): jump to any
+  open or recent file, or run any menu action.
 - **Find & replace with regex** and `$1` groups, plus **Find in Files** across a
   whole folder.
 - **15 languages highlighted** out of the box, with JSON definitions you can add
@@ -30,8 +30,7 @@ Grab the latest package for Linux, macOS or Windows from
   pairing, word wrap and font zoom.
 - **Safe saves**: atomic write, a warning when the file changed on disk, crash
   recovery, optional trailing-whitespace trim.
-- **One binary, about 20 MB.** Copy it anywhere and run; nothing else to
-  install.
+- **One binary, about 20 MB.** Copy it anywhere and run.
 
 The full list is in [docs/FEATURES.md](docs/FEATURES.md).
 
@@ -58,6 +57,7 @@ Needs Go and Fyne's build dependencies; details in
 | Action                     | Shortcut                                |
 | -------------------------- | --------------------------------------- |
 | Save As                    | `Ctrl+Shift+S`                          |
+| Reload from disk           | `Ctrl+R`                                |
 | Find & replace             | `Ctrl+F`                                |
 | Find in Files              | `Ctrl+Shift+F`                          |
 | Quick Open                 | `Ctrl+P`                                |

@@ -13,7 +13,8 @@ copy, paste), `Ctrl+A` (select all), `Ctrl+Q` (quit).
   permissions and symlinks, so a crash cannot truncate your file.
 - **Autosave recovery**: dirty buffers (untitled included) snapshot to the cache
   dir and are offered back after a crash.
-- **Save guard**: warns when the file changed on disk since it was opened.
+- **Save guard**: warns when the file changed on disk since it was opened;
+  *File → Reload from Disk* (`Ctrl+R`) reads it again.
 - **Line endings and encoding**: LF/CRLF/CR (*File → Line Endings*) and UTF-8,
   UTF-8 BOM, UTF-16 LE/BE (*File → Encoding*) are detected, shown in the status
   bar, normalised for editing and written back in their original form. The

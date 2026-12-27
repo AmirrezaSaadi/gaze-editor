@@ -25,6 +25,13 @@ Gaze/
   packaging/icon.svg      # icon artwork; `make icon` re-renders Icon.png
 ```
 
+## Requirements
+
+Go 1.23 or newer (see `go.mod`) and a C compiler. On Linux, Fyne also needs the
+X11 and OpenGL development headers (`xorg-dev` and `libgl1-mesa-dev` on Debian
+and Ubuntu). The [Fyne getting started guide](https://docs.fyne.io/started/)
+lists the packages for each platform.
+
 ## Run, build, install
 
 ```sh
