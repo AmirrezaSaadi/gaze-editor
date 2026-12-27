@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/theme"
@@ -415,8 +416,9 @@ func (g *grammar) lexLine(full []rune, state int) ([]span, int) {
 		text := string(line)
 		for _, r := range g.rules {
 			if loc := r.re.FindStringIndex(text); loc != nil && loc[1] > 0 {
-				add(0, loc[1], r.class)
-				skip(loc[1])
+				end := utf8.RuneCountInString(text[:loc[1]])
+				add(0, end, r.class)
+				skip(end)
 				break
 			}
 		}

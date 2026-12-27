@@ -439,3 +439,11 @@ func TestEditingUpdatesHighlighting(t *testing.T) {
 		t.Fatalf("line 3 is still a comment after closing it: %v", got)
 	}
 }
+
+// A line rule is matched with bytes but spans are rune positions: a heading with
+// a multibyte character in it must not slice the rune line with a byte offset.
+func TestLexLineRuleWithMultibyte(t *testing.T) {
+	md := grammarByID(t, "markdown")
+	got := lex(t, md, "# Gaze — a tiny, fast text editor\n")
+	wantLine(t, got[0], "1:# Gaze — a tiny, fast text editor")
+}
