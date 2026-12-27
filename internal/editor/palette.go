@@ -24,9 +24,9 @@ func (e *Editor) CommandPalette() {
 }
 
 // commandRows is every command the menus offer, in menu order. A child menu is
-// flattened into its parent's rows when it holds commands (the language list); one
-// that holds files (Open Recent) is left out, since Quick Open is where files are
-// searched for.
+// flattened into its parent's rows when it holds commands (the language, line
+// ending and encoding lists); one that holds files (Open Recent) is left out,
+// since Quick Open is where files are searched for.
 func (e *Editor) commandRows() []pickRow {
 	m := e.win.MainMenu()
 	if m == nil {
@@ -39,7 +39,7 @@ func (e *Editor) commandRows() []pickRow {
 				continue
 			}
 			if it.ChildMenu != nil {
-				if it != e.langItem {
+				if it.ChildMenu == e.recentMenu {
 					continue
 				}
 				for _, sub := range it.ChildMenu.Items {

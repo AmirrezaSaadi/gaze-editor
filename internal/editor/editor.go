@@ -156,6 +156,8 @@ type Editor struct {
 	langItem        *fyne.MenuItem
 	langMenu        *fyne.Menu
 	langs           []*grammar // installed definitions, cached until one changes
+	eolItems        map[string]*fyne.MenuItem
+	encItems        map[string]*fyne.MenuItem
 
 	themes *theme.Manager
 
@@ -457,6 +459,7 @@ func (e *Editor) buildMenus() {
 	e.recentMenu = fyne.NewMenu("Open Recent")
 	e.refreshRecentMenu()
 
+	eolItem, encItem := e.buildFormatMenus()
 	file := fyne.NewMenu("File",
 		accel("New", fyne.KeyN, fyne.KeyModifierControl, e.NewFile),
 		accel("Open…", fyne.KeyO, fyne.KeyModifierControl, e.OpenFile),
@@ -467,6 +470,8 @@ func (e *Editor) buildMenus() {
 		accel("Save", fyne.KeyS, fyne.KeyModifierControl, e.SaveFile),
 		accel("Save As…", fyne.KeyS, fyne.KeyModifierControl|fyne.KeyModifierShift, e.SaveAsFile),
 		accel("Reload from Disk", fyne.KeyR, fyne.KeyModifierControl, e.ReloadFile),
+		eolItem,
+		encItem,
 		fyne.NewMenuItemSeparator(),
 		accel("Close Tab", fyne.KeyW, fyne.KeyModifierControl, e.CloseTab),
 		accel("Next Tab", fyne.KeyTab, fyne.KeyModifierControl, e.NextTab),
@@ -782,6 +787,7 @@ func (e *Editor) refreshChrome() {
 	e.updateTitle()
 	e.updateStats()
 	e.updateInfo()
+	e.syncFormatMenu()
 }
 
 // Undo reverts the last edit.
