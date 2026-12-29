@@ -45,14 +45,21 @@ func New(name string) fyne.Theme {
 	return ftheme.DarkTheme()
 }
 
-// scaleTheme multiplies text metrics of a base theme by factor. Colours, icons
-// and structural sizes are left untouched so widgets stay aligned.
+// scaleTheme wraps a base theme: it multiplies text metrics by factor and maps
+// the overlay colour onto the window background. Fyne fills dialogs (Quick Open,
+// the command palette, the rest) and tooltips with ColorNameOverlayBackground,
+// which is a blue-grey in the dark palette; Gaze's chrome is neutral, so the
+// overlay colour is replaced by the background the app already uses. Icons and
+// structural sizes are left untouched so widgets stay aligned.
 type scaleTheme struct {
 	base   fyne.Theme
 	factor float32
 }
 
 func (t *scaleTheme) Color(n fyne.ThemeColorName, v fyne.ThemeVariant) color.Color {
+	if n == ftheme.ColorNameOverlayBackground {
+		n = ftheme.ColorNameBackground
+	}
 	return t.base.Color(n, v)
 }
 
@@ -93,11 +100,7 @@ func NewManager(a fyne.App) *Manager {
 }
 
 func (m *Manager) apply() {
-	t := New(m.name)
-	if m.zoom != 1 {
-		t = &scaleTheme{base: t, factor: m.zoom}
-	}
-	m.app.Settings().SetTheme(t)
+	m.app.Settings().SetTheme(&scaleTheme{base: New(m.name), factor: m.zoom})
 }
 
 // Current reports the active theme name.
