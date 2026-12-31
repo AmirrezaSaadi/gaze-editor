@@ -77,7 +77,7 @@ Needs Go and Fyne's build dependencies; details in
 
 ## Deep dives
 
-- [docs/SYNTAX.md](docs/SYNTAX.md): languages, JSON definitions, downloads
+- [docs/SYNTAX.md](docs/SYNTAX.md): languages, JSON definitions, downloads.
 - [docs/PERFORMANCE.md](docs/PERFORMANCE.md): large files, memory, highlighting
   cost
 - [docs/LIMITATIONS.md](docs/LIMITATIONS.md): what Gaze does not do yet
